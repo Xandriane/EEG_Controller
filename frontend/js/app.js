@@ -1,0 +1,60 @@
+/* App bootstrap: hash routing, header status and wiring of the three screens. */
+(function (BCI) {
+  'use strict';
+
+  const { $, $$ } = BCI.ui;
+  const VIEWS = ['dashboard', 'mapping', 'calibration'];
+
+  function currentView() {
+    const name = location.hash.replace(/^#\/?/, '');
+    return VIEWS.includes(name) ? name : 'dashboard';
+  }
+
+  function showView() {
+    const name = currentView();
+    VIEWS.forEach((view) => {
+      $(`#view-${view}`).hidden = view !== name;
+    });
+    $$('[data-nav]').forEach((link) => {
+      const active = link.dataset.nav === name;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+
+    // The chart animates only while its screen is visible.
+    BCI.dashboard.setActive(name === 'dashboard');
+    if (name === 'mapping') BCI.mapping.onShow();
+    window.scrollTo(0, 0);
+  }
+
+  function renderHeader(state) {
+    const device = $('[data-top-device]');
+    const deviceText = { disconnected: 'Headset disconnected', connecting: 'Connecting…', connected: 'Headset connected' }[state.device.status];
+    const deviceTone = { disconnected: 'off', connecting: 'warn', connected: 'ok' }[state.device.status];
+    device.className = `pill pill--${deviceTone}`;
+    device.querySelector('span:last-child').textContent = deviceText;
+
+    const controller = $('[data-top-controller]');
+    const calibrating = state.calibration.status === 'running';
+    const controllerText = state.controller.running ? 'Controller running' : calibrating ? 'Calibrating' : 'Controller stopped';
+    const controllerTone = state.controller.running ? 'ok' : calibrating ? 'info' : 'off';
+    controller.className = `pill pill--${controllerTone}`;
+    controller.textContent = controllerText;
+  }
+
+  function init() {
+    BCI.dashboard.init();
+    BCI.mapping.init();
+    BCI.calibration.init();
+
+    BCI.store.subscribe(renderHeader);
+    renderHeader(BCI.store.state);
+
+    window.addEventListener('hashchange', showView);
+    if (!location.hash) history.replaceState(null, '', '#/dashboard');
+    showView();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})(window.BCI = window.BCI || {});
