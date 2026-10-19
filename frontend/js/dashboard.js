@@ -44,10 +44,12 @@
           <span class="quality__name">${esc(name)}</span>
           <div class="bar"><div class="bar__fill" data-q-fill="${i}"></div></div>
           <span class="quality__value" data-q-value="${i}">—</span>
+          <span class="quality__label" data-q-label="${i}">—</span>
         </li>`)
       .join('');
     refs.qualityFills = $$('[data-q-fill]', root);
     refs.qualityValues = $$('[data-q-value]', root);
+    refs.qualityLabels = $$('[data-q-label]', root);
 
     refs.probList = $('[data-prob-list]', root);
     refs.probList.innerHTML = CLASSES
@@ -81,9 +83,17 @@
     refs.qualityAvg.textContent = avg === null ? '—' : `${Math.round(avg)}%`;
     CONFIG.channels.forEach((_, i) => {
       const q = connected ? quality[i] : 0;
+      const tone = qualityTone(q);
       refs.qualityFills[i].style.width = `${q}%`;
-      refs.qualityFills[i].className = `bar__fill tone-${qualityTone(q)}`;
+      refs.qualityFills[i].className = `bar__fill tone-${tone}`;
       refs.qualityValues[i].textContent = connected ? `${Math.round(q)}%` : '—';
+      refs.qualityLabels[i].textContent = connected
+  ? tone === 'good'
+    ? 'Good'
+    : tone === 'fair'
+      ? 'Fair'
+      : 'Poor'
+  : '—';
     });
 
     const btn = refs.connectBtn;

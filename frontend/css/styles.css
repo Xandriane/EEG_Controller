@@ -491,7 +491,7 @@ h2 {
 
 .quality__row {
   display: grid;
-  grid-template-columns: 52px 1fr 44px;
+  grid-template-columns: 52px 1fr 44px 40px;
   align-items: center;
   gap: 10px;
   font-size: 13px;
@@ -506,6 +506,12 @@ h2 {
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.quality__label {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
 }
 
 /* ---------- Classification ---------- */

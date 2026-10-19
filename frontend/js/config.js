@@ -9,10 +9,10 @@
   'use strict';
 
   BCI.CONFIG = Object.freeze({
-    sampleRate: 256,             // Hz (simulated headset rate)
+    sampleRate: 250,             // Hz (simulated headset rate)
     displayWindowSec: 4,         // seconds of EEG shown on the chart
     displayRangeUv: 80,          // chart y-axis spans +/- this many microvolts
-    channels: ['AF7', 'AF8', 'TP9', 'TP10'],
+    channels: ['O1', 'O2', 'T3', 'T4'],
     predictionIntervalMs: 1800,  // how often the classifier emits a prediction
     calibrationStepSec: 4,       // duration of each class during calibration
     highConfidence: 0.85,        // at or above this a prediction is "high"
