@@ -249,6 +249,36 @@ h2 {
   flex-wrap: wrap;
 }
 
+/* ---------- Setup progress added for guided workflow ---------- */
+
+.setup-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.setup-progress li {
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+
+.setup-progress li.is-complete {
+  color: var(--ok);
+}
+
+.setup-progress li.is-current {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* ---------- End setup progress ---------- */
+
 /* ---------- Pills, dots and bars ---------- */
 
 .pill {

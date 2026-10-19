@@ -246,7 +246,49 @@
       : '<li class="log__empty">No activity yet. Connect the headset to begin.</li>';
   }
 
+  // ---------- Setup progress added for guided workflow ----------
+  function renderSetup(state) {
+    const connected = state.device.status === 'connected';
+
+    const signalReady =
+      connected && state.device.quality.every((q) => q >= 60);
+
+    const calibrated = state.calibration.status === 'complete';
+    const running = state.controller.running;
+
+    refs.setupConnect.textContent =
+      `${connected ? '✓' : '○'} Connect headset`;
+
+    refs.setupSignal.textContent =
+      `${signalReady ? '✓' : '○'} Signal ready`;
+
+    refs.setupCalibrate.textContent =
+      `${calibrated ? '✓' : '○'} Calibrate headset`;
+
+    refs.setupStart.textContent =
+      `${running ? '✓' : '○'} Start controller`;
+
+    refs.setupConnect.classList.toggle('is-complete', connected);
+    refs.setupSignal.classList.toggle('is-complete', signalReady);
+    refs.setupCalibrate.classList.toggle('is-complete', calibrated);
+    refs.setupStart.classList.toggle('is-complete', running);
+
+    // Highlight the next setup step
+    refs.setupConnect.classList.toggle('is-current', !connected);
+    refs.setupSignal.classList.toggle('is-current', connected && !signalReady);
+    refs.setupCalibrate.classList.toggle('is-current', signalReady && !calibrated);
+    refs.setupStart.classList.toggle('is-current',connected && signalReady && calibrated && !running);
+
+    // Update Ready / Not ready status
+    const ready = connected && signalReady && calibrated;
+
+    refs.setupStatus.textContent = ready ? 'Ready' : 'Not ready';
+    refs.setupStatus.className = `pill pill--${ready ? 'ok' : 'off'}`;
+  }
+// ---------- End setup progress ----------
+
   function render(state) {
+    renderSetup(state);
     renderDevice(state);
     renderController(state);
     renderPrediction(state);
@@ -292,6 +334,14 @@
   function init() {
     const root = $('#view-dashboard');
     if (!root) return;
+
+    // ---------- Setup progress added for guided workflow ----------
+    refs.setupStatus = $('[data-setup-status]', root);
+    refs.setupConnect = $('[data-setup-connect]', root);
+    refs.setupSignal = $('[data-setup-signal]', root);
+    refs.setupCalibrate = $('[data-setup-calibrate]', root);
+    refs.setupStart = $('[data-setup-start]', root);
+    // ---------- End setup progress ----------
 
     refs.devicePill = $('[data-device-pill]', root);
     refs.deviceRing = $('[data-device-ring]', root);
