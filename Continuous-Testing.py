@@ -37,12 +37,16 @@ from neurosdk.cmn_types import SensorFamily, SensorCommand
 # Guided part that runs once at the start: (seconds, label, instruction).
 # Set GUIDED_INTRO = [] to skip it and go straight to free recording.
 GUIDED_INTRO = [
+    (120, "Calibration", 
+     "Get yourself situated, relaxed, and see your brainwaves"),
     (60, "Eyes open (baseline)",
      "Sit still and look at one fixed point. Breathe normally, try not to blink much."),
     (60, "Eyes closed",
      "Close your eyes and let your mind drift. Don't think of anything in particular."),
-    (60, "Focus task",
+    (360, "Focus task",
      "Open your eyes. Count backwards from 300 by 7s in your head: 300, 293, 286, ..."),
+    (900, "Artifacts",
+     "Blink Both eyes, wink left, wink right, jaw clench, eye move 20 trials per block.")
 ]
 FREE_LABEL = "Free recording"
 
@@ -51,7 +55,13 @@ LABEL_KEYS = {
     "1": "Eyes open",
     "2": "Eyes closed",
     "3": "Focus task",
-    "4": "Rest",
+    "4": "Unfocus task",
+    "5": "Blink", 
+    "6": "Wink Left", 
+    "7": "Wink Right",
+    "8": "Jaw Clench",
+    "9": "Eye Move",
+    "0": "Rest",
 }
 
 TO_MICROVOLTS = 1e6     # SDK reports volts. Set to 1 if your values are already in µV.
