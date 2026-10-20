@@ -216,3 +216,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# EEG Controller backend: participant data stays on the local machine
+backend/data/
+*.db
