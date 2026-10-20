@@ -241,6 +241,12 @@
       frameId = null;
     }
 
+    // Colours are cached after the first draw, so re-read them when the theme changes.
+    window.addEventListener('themechange', () => {
+      colors = null;
+      if (!active) draw(BCI.store.state.device.status);
+    });
+
     new ResizeObserver(() => {
       resize();
       if (!active) draw(BCI.store.state.device.status);

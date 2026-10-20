@@ -6,6 +6,12 @@
   <meta name="description" content="EEG brain-computer interface controller: live signal monitoring, classification and command mapping.">
   <title>EEG Controller</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Apply the saved theme before the first paint to avoid a flash of dark content.
+    try {
+      if (localStorage.getItem('eeg-controller.theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch (err) { /* storage blocked: stay on the default dark theme */ }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,6 +34,7 @@
     <div class="topbar__status" aria-live="polite">
       <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
       <span class="pill pill--off" data-top-controller>Controller stopped</span>
+      <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
     </div>
   </header>
 
