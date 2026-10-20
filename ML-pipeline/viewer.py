@@ -80,7 +80,7 @@ class Viewer:
             self.window_s = max(self.window_s / 1.5, 1.0); self.draw()
         elif event.key == "down":
             self.window_s = min(self.window_s * 1.5, self.t_max); self.draw()
-        elif event.key == "f":
+        elif event.key == "w":
             self.show_filtered = not self.show_filtered; self.draw()
         elif event.key == "e" and self.events is not None:
             self.show_events = not self.show_events; self.draw()
@@ -126,7 +126,7 @@ class Viewer:
             mid = (max(b["start"], self.start) + min(b["end"], end)) / 2
             top.text(mid, top.get_ylim()[1], b["phase"], ha="center", va="bottom", fontsize=7)
         mode = "filtered" if self.show_filtered else "raw"
-        self.fig.suptitle(f"{mode} | {self.start:.1f}–{end:.1f} s | keys: ←/→ scroll, ↑/↓ zoom, f filter, e events", fontsize=9)
+        self.fig.suptitle(f"{mode} | {self.start:.1f}–{end:.1f} s | keys: ←/→ scroll, ↑/↓ zoom, w filter, e events", fontsize=9)
         self.fig.canvas.draw_idle()
 
 
