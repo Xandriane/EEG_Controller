@@ -1,6 +1,8 @@
 """Flappy Bird - a single-button game.
 
 Press the button (spacebar for now) to flap. Avoid the pipes.
+
+TEST BRANCH
 """
 
 import random
@@ -13,12 +15,16 @@ from controls import SpacebarButton
 WIDTH, HEIGHT = 800, 600
 FPS = 60
 
-GRAVITY = 0.5
+# Modify the values for the game to
+ # require less precise, frequent input
+GRAVITY = 0.333   # Decrease gravity of player, more 'floaty' controls and reduce fall speed
 FLAP_SPEED = -8
-PIPE_SPEED = 3
-PIPE_GAP = 170
+PIPE_SPEED = 4  # Increase speed of the pipes traveling across the screen 
+PIPE_GAP = 200 # Increase gap to pass through pipes
 PIPE_WIDTH = 70
-PIPE_SPACING = 260
+PIPE_SPACING = 300  # Decrease frequency of pipe spawning
+
+# Add a variable 'lives' to allow for errors 
 
 BG = (135, 206, 235)
 BIRD = (255, 213, 0)
