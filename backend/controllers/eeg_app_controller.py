@@ -31,7 +31,7 @@ class EEGAppController:
     async def pass_data_to_frontend(self, data: dict):
         # each message goes straight on to the browsers, we don't change the data
         message = self.messages.from_eeg_data(data)
-        await self.frontend.send_to_all(message)
+        await self.frontend.send_to_all_browsers(message)
 
     async def send_command_to_eeg_app(self, command: str):
         # this goes the other way, "start", "stop" or "calibrate" from the frontend to the EEG app
