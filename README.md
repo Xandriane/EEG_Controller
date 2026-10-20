@@ -16,4 +16,20 @@ Screens:
 - **Command Mapping**: per-class command dropdowns, enable/disable toggles, confidence threshold, shared-command warnings, save, discard and reset (with confirmation). Saved settings persist in the browser.
 - **Calibration**: guided per-class workflow with simulated results.
 
-All EEG data, classifications and command outcomes are simulated. Nothing is sent to the computer's keyboard. Class names, commands and default mappings are defined in `frontend/js/config.js`.
+Without the EEG bridge, all EEG data, classifications and command outcomes are simulated. Nothing is sent to the computer's keyboard. Class names, commands and default mappings are defined in `frontend/js/config.js`.
+
+### Live headband mode
+
+With a BrainBit 2 headband, run the EEG bridge before opening the UI. It connects to the headband with the BrainBit SDK and serves the data to the browser on `http://127.0.0.1:8765`.
+
+```
+pip install neurosdk
+python3 backend/eeg_bridge.py
+```
+
+Then open the UI as above. If the bridge is running when the page loads, the dashboard uses the real headset:
+- **Connect / Disconnect** scan for the headband and stop it.
+- **Live EEG** and **Signal quality** come from the headband. Quality is a rough per-channel score (good, noisy or flat) from the last second of signal.
+- **Start** begins a recording CSV in `backend/recordings/` (time, pack, marker and µV per channel). **Stop** closes it.
+
+Predictions, confidence, calibration and command outcomes are still simulated in live mode. If the bridge is not running, the UI falls back to simulated data.

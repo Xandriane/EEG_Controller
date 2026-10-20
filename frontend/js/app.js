@@ -43,6 +43,17 @@
     controller.textContent = controllerText;
   }
 
+  // Labels say "simulated" unless the EEG bridge supplies the headset data.
+  function renderDataSource() {
+    if (!BCI.hardware.isAvailable()) return;
+    const label = $('[data-data-source]');
+    if (label) label.textContent = 'Live headset · simulated classification';
+    const signal = $('[data-signal-source]');
+    if (signal) signal.textContent = 'Live 4-channel recording · 250 Hz · microvolts (µV)';
+    const canvas = $('[data-eeg-canvas]');
+    if (canvas) canvas.setAttribute('aria-label', 'Live EEG waveform for four channels');
+  }
+
   function init() {
     BCI.dashboard.init();
     BCI.mapping.init();
@@ -54,6 +65,8 @@
     window.addEventListener('hashchange', showView);
     if (!location.hash) history.replaceState(null, '', '#/dashboard');
     showView();
+
+    BCI.hardware.detect().then(renderDataSource);
   }
 
   document.addEventListener('DOMContentLoaded', init);

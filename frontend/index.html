@@ -15,7 +15,7 @@
       <span class="brand__mark" aria-hidden="true">◉</span>
       <div class="brand__text">
         <strong>EEG Controller</strong>
-        <span>Prototype · simulated data</span>
+        <span data-data-source>Prototype · simulated data</span>
       </div>
     </div>
 
@@ -124,7 +124,7 @@
         <header class="card__head">
           <div>
             <h2>Live EEG signal</h2>
-            <p class="muted small">Simulated 4-channel recording · 250 Hz · microvolts (µV)</p>
+            <p class="muted small" data-signal-source>Simulated 4-channel recording · 250 Hz · microvolts (µV)</p>
           </div>
           <div class="chart-controls">
             <span class="pill pill--off" data-chart-status>No signal</span>
@@ -310,6 +310,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/hardware.js"></script>
   <script src="js/simulator.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>

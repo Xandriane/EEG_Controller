@@ -1,7 +1,8 @@
 /* Live EEG waveform chart drawn on a <canvas>.
  *
- * The chart pulls samples from the simulated EEG source while the headset is
- * connected and not paused. It only animates while its host view is active.
+ * While the headset is connected and not paused, the chart draws samples from
+ * the EEG bridge when it is running, or from the simulated EEG source otherwise.
+ * It only animates while its host view is active.
  */
 (function (BCI) {
   'use strict';
@@ -52,15 +53,19 @@
       canvas.height = Math.round(rect.height * dpr);
     }
 
-    function pushSamples(dt, noiseLevel) {
+    // Writes one sample (one µV value per channel) into the rolling buffers.
+    function pushFrame(values) {
+      for (let c = 0; c < buffers.length; c++) buffers[c][head] = values[c];
+      head = (head + 1) % N;
+      sampleIndex++;
+    }
+
+    function pushSimulated(dt, noiseLevel) {
       pending += dt * sampleRate;
       const count = Math.floor(pending);
       pending -= count;
       for (let k = 0; k < count; k++) {
-        const values = source(sampleIndex / sampleRate, noiseLevel);
-        sampleIndex++;
-        for (let c = 0; c < buffers.length; c++) buffers[c][head] = values[c];
-        head = (head + 1) % N;
+        pushFrame(source(sampleIndex / sampleRate, noiseLevel));
       }
     }
 
@@ -77,10 +82,14 @@
 
       const { device } = BCI.store.state;
       const connected = device.status === 'connected';
-      if (connected && !paused) {
+      if (BCI.hardware.isAvailable()) {
+        // Real samples from the bridge. Drain them even while paused so they do not pile up.
+        const incoming = BCI.hardware.drain();
+        if (connected && !paused) incoming.forEach(pushFrame);
+      } else if (connected && !paused) {
         const avgQuality = device.quality.reduce((a, b) => a + b, 0) / device.quality.length;
         // Poorer contact adds more noise to the drawn signal.
-        pushSamples(dt, 1 + (100 - avgQuality) / 35);
+        pushSimulated(dt, 1 + (100 - avgQuality) / 35);
       }
       draw(device.status);
     }
