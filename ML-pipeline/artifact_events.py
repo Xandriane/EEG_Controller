@@ -6,7 +6,8 @@ finds candidate event times inside each artifact block from signal spikes.
 It is a heuristic: results are candidates to review, not ground truth.
 
 Usage:
-  python artifact_events.py session.csv --expected blink=20 --out events.csv
+  python artifact_events.py data/<session>.csv --expected blink=20
+  -> writes data/processed/<session>/events.csv
   (expected counts are optional; without them, all peaks above threshold are kept)
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy.signal import butter, find_peaks, sosfiltfilt
 
-from eeg_loader import CHANNELS, FS, ARTIFACT_LABELS, Config, load_csv, phase_blocks, saturation_mask
+from eeg_loader import CHANNELS, FS, ARTIFACT_LABELS, Config, load_csv, phase_blocks, saturation_mask, session_out_dir
 
 # Frequency band per artifact. Eye artifacts are slow; jaw clench is EMG (higher frequency).
 BANDS = {
@@ -98,11 +99,15 @@ def detect_block_events(
         return _empty()
     ev = pd.DataFrame(rows).sort_values("time_s").reset_index(drop=True)
     if expected is not None:
-        if len(ev) >= expected:
-            # keep the strongest `expected` events, then restore time order
+        natural = len(ev)
+        if natural > expected:
+            # keep the strongest `expected` events; flag that this was forced
             ev = ev.nlargest(expected, "score_mad").sort_values("time_s").reset_index(drop=True)
+            ev["note"] = f"forced_to_expected: natural count {natural}, kept top {expected}"
+        elif natural < expected:
+            ev["note"] = f"low_confidence: found {natural} of {expected} expected"
         else:
-            ev["note"] = f"low_confidence: found {len(ev)} of {expected} expected"
+            ev["note"] = "count_matches_expected"
     return ev
 
 
@@ -140,14 +145,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("csv", type=Path)
     ap.add_argument("--expected", nargs="*", default=[], help="label=count, e.g. blink=20")
-    ap.add_argument("--out", type=Path, default=Path("events.csv"))
+    ap.add_argument("--out", type=Path, default=None, help="default: data/processed/<filename>/events.csv")
     args = ap.parse_args()
+    out = args.out or (session_out_dir(args.csv) / "events.csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
     expected = {k: int(v) for k, v in (a.split("=") for a in args.expected)}
     ev = extract_events(args.csv, expected or None)
-    ev.to_csv(args.out, index=False)
+    ev.to_csv(out, index=False)
     if len(ev):
         print(ev.groupby(["block_id", "label"]).agg(n=("time_s", "size"), note=("note", "first")).to_string())
-    print(f"wrote {len(ev)} events to {args.out}")
+    print(f"wrote {len(ev)} events to {out}")
 
 
 if __name__ == "__main__":

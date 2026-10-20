@@ -14,7 +14,8 @@ Pipeline:
      and drop windows that touch bad samples.
 
 Usage:
-  python eeg_loader.py path/to/session.csv --out out_dir
+  python eeg_loader.py data/<session>.csv
+  -> writes data/processed/<session>/{blocks.csv, windows.csv, X.npz}
 """
 from __future__ import annotations
 
@@ -46,6 +47,16 @@ PHASE_TO_LABEL = {
 }
 
 ARTIFACT_LABELS = {"blink", "wink_left", "wink_right", "jaw_clench", "eye_move"}
+
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+PROCESSED_DIR = DATA_DIR / "processed"
+
+
+def session_out_dir(csv_path: Path) -> Path:
+    """data/processed/<full filename without .csv>/"""
+    return PROCESSED_DIR / csv_path.stem
 
 
 @dataclass
@@ -198,19 +209,20 @@ def load_session(path: Path, cfg: Config | None = None, out_dir: Path | None = N
 
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(out_dir / f"{path.stem}_X.npz", X=X, y=meta["label"].to_numpy(),
+        np.savez_compressed(out_dir / "X.npz", X=X, y=meta["label"].to_numpy(),
                             groups=meta["block_id"].to_numpy(), channels=np.array(CHANNELS), fs=cfg.fs)
-        meta.to_csv(out_dir / f"{path.stem}_windows.csv", index=False)
-        blocks.to_csv(out_dir / f"{path.stem}_blocks.csv", index=False)
+        meta.to_csv(out_dir / "windows.csv", index=False)
+        blocks.to_csv(out_dir / "blocks.csv", index=False)
     return X, meta, blocks, report
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("csv", type=Path)
-    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--out", type=Path, default=None, help="default: data/processed/<filename>/")
     args = ap.parse_args()
-    X, meta, blocks, report = load_session(args.csv, out_dir=args.out)
+    out = args.out or session_out_dir(args.csv)
+    X, meta, blocks, report = load_session(args.csv, out_dir=out)
     print("Validation / QC")
     for k, v in report.items():
         print(f"  {k}: {v}")
