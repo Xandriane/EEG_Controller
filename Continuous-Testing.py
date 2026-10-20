@@ -1,7 +1,11 @@
 # ===========================================================================
+# Author: Alex Mari Quinto - xandriane
 # Usage: py .\Continuous-Testing.py
+#
 # Description: 
-#   Records EEG from a BrainBit 2 headband and shows it live on screen
+#   Records EEG from a BrainBit 2 headband, visualizing samples/changes in graph
+#   format and saving it all to a CSV file
+#
 # Order of Operations:
 #   0. Checks if matplotlib can open a live graph window
 #   1. Asks for participant's name & how long to record for in minutes
@@ -37,7 +41,7 @@ from neurosdk.cmn_types import SensorFamily, SensorCommand
 # Guided part that runs once at the start: (seconds, label, instruction).
 # Set GUIDED_INTRO = [] to skip it and go straight to free recording.
 GUIDED_INTRO = [
-    (120, "Calibration", 
+    (180, "Calibration", 
      "Get yourself situated, relaxed, and see your brainwaves"),
     (60, "Eyes open (baseline)",
      "Sit still and look at one fixed point. Breathe normally, try not to blink much."),
@@ -45,8 +49,18 @@ GUIDED_INTRO = [
      "Close your eyes and let your mind drift. Don't think of anything in particular."),
     (360, "Focus task",
      "Open your eyes. Count backwards from 300 by 7s in your head: 300, 293, 286, ..."),
-    (900, "Artifacts",
-     "Blink Both eyes, wink left, wink right, jaw clench, eye move 20 trials per block.")
+    (60, "Blinking",
+     "Blink both of your eyes 20 times."), 
+    (60, "Winking Left", 
+     "Wink your left eye 20 times."), 
+    (60, "Winking Right",
+     "Wink your right eye 20 times."),
+    (60, "Jaw Clench", 
+     "Clench and then unclench your jaw 20 times."),
+    (60, "Eye Move",
+     "Move your eyes left to right 20 times."), 
+    (120, "Rest", 
+     "Take a break and reconvene with the proctor")
 ]
 FREE_LABEL = "Free recording"
 
@@ -86,24 +100,18 @@ CHANNEL_COLORS = ["#58a6ff", "#3fb950", "#d2a8ff", "#ffa657", "#ff7b72", "#79c0f
 # ===========================================================================
 lock = threading.Lock()
 pending = []            # rows waiting to be written to the CSV
-plot_buf = deque()
+plot_buf = None
 sample_count = 0
 fs = 250
 current = {"phase": "setup", "event": ""}
 events = []             # (minutes, label, colour) for the trend chart
 view = {"scale": 100.0}
-run = {"guided": bool(GUIDED_INTRO), "stop": False}
+run = {"guided": bool(GUIDED_INTRO)}
 start_time = None
-first_packet = {"shown": False}
-
 
 def on_signal(sensor, data):
     global sample_count
     with lock:
-        if not first_packet["shown"] and data:
-            first_packet["shown"] = True
-            vals = list(data[0].Samples)
-            print(f"\n  First data received: {len(vals)} channels, values = {vals}")
         for s in data:
             samples = list(s.Samples)
             t = round(sample_count / fs, 4)
@@ -112,18 +120,17 @@ def on_signal(sensor, data):
             current["event"] = ""
             plot_buf.append(samples)
 
-
 # ===========================================================================
 # Helpers
 # ===========================================================================
 def ask_participant_name():
     while True:
         name = input("Enter participant name: ").strip()
+        # swaps not a letter, digit, _ or - for _ so filename doesnt hate you
         safe = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")
         if safe:
             return name, safe
         print("Please enter a name using letters or numbers.")
-
 
 def ask_duration():
     raw = input("Recording length in minutes (press Enter for no limit): ").strip()
@@ -153,11 +160,9 @@ def channel_names(sensor, n):
         pass
     return [f"ch{i + 1}" for i in range(n)]
 
-
 def fmt_time(sec):
     sec = int(sec)
     return f"{sec // 60:02d}:{sec % 60:02d}"
-
 
 def set_phase(label, note=None, color="#8a93a6"):
     with lock:
@@ -170,7 +175,6 @@ def set_phase(label, note=None, color="#8a93a6"):
         print(f"  >> {note}")
     print("-" * 64)
 
-
 def bandpass(x, lo, hi):
     """FFT band-pass on (samples, channels), with reflect padding to avoid edge ripple."""
     pad = min(len(x) - 1, fs // 2)
@@ -180,7 +184,6 @@ def bandpass(x, lo, hi):
     X[(f < lo) | (f > hi)] = 0
     return np.fft.irfft(X, n=len(xp), axis=0)[pad:pad + len(x)]
 
-
 def band_powers(x):
     """Share of total 1-40 Hz power in each band, averaged over channels."""
     w = np.hanning(len(x))[:, None]
@@ -189,7 +192,6 @@ def band_powers(x):
     f = np.fft.rfftfreq(len(x), 1 / fs)
     p = np.array([psd[(f >= lo) & (f < hi)].sum() for _, lo, hi, _, _ in BANDS])
     return p / p.sum() if p.sum() > 0 else np.zeros(len(BANDS))
-
 
 def channel_quality(filt_1s):
     rms = np.sqrt((filt_1s ** 2).mean(axis=0))
@@ -203,7 +205,6 @@ def channel_quality(filt_1s):
         else:
             status.append(("good", "#3fb950"))
     return rms, status
-
 
 def interpret(rel, artifact, all_bad):
     """Rough plain-English reading of the current rhythms. Not a diagnosis."""
@@ -232,7 +233,6 @@ def interpret(rel, artifact, all_bad):
             "No single rhythm stands out. Normal for an awake, resting person.",
             "#8a93a6")
 
-
 # ===========================================================================
 # Graph
 # ===========================================================================
@@ -250,7 +250,6 @@ def on_key(event):
         view["scale"] = max(10, view["scale"] / 1.5)
     elif k == "down":
         view["scale"] = min(2000, view["scale"] * 1.5)
-
 
 def build_figure(names, participant):
     plt.style.use("dark_background")
@@ -333,13 +332,15 @@ def build_figure(names, participant):
     ax_trend.set_ylabel("% power")
     ax_trend.grid(True)
     ax_trend.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), fontsize=8,
-                    frameon=False, ncol=3)
-
-    fig.text(0.5, 0.012,
-             "Keys:  1 eyes open  |  2 eyes closed  |  3 focus  |  4 rest  |  "
-             "m marker  |  up/down zoom  |  q or close window = stop & save        "
+                    frameon=False, ncol=4)
+    
+    # Key legend along bottom. Built from LABEL_KEYS so it always matches
+    label_help = " | ".join(f"{k} {lbl.lower()}" for k, lbl in LABEL_KEYS.items())
+    fig.text(0.5, 0.008,
+             f"Keys: {label_help}\n"
+             "m marker  |  up/down zoom  |  q or close window = stop & save      "
              "Readings are a rough guide, not a diagnosis.",
-             ha="center", fontsize=8, color="#8b949e")
+             ha="center", va="bottom", fontsize=8, color="#8b949e", linespacing=1.5)
 
     return {"fig": fig, "names": names, "ax_eeg": ax_eeg, "lines": lines,
             "scale_text": scale_text, "bars": bars, "bar_texts": bar_texts,
@@ -412,7 +413,7 @@ if "inline" in backend.lower() or backend.lower() in ("agg", "pdf", "svg", "ps",
     print("  - Spyder: Tools > Preferences > IPython console > Graphics > Backend = Automatic,")
     print("    then restart the console.")
     print("  - Jupyter / VS Code notebook: run  %matplotlib qt  first, or")
-    print("  - simplest: run from a terminal with  python seniorDesign_live.py\n")
+    print("  - simplest: run from a terminal with  python Continuous-Testing.py \n")
 
 # ===========================================================================
 # 1. Participant name + duration
@@ -445,8 +446,6 @@ if not found:
 sensor = scanner.create_sensor(found[0])
 print("Connected:", sensor.name, sensor.state)
 print("Sampling frequency:", sensor.sampling_frequency)
-print("Supported commands:", sensor.commands)
-print("Supported features:", sensor.features)
 
 fs = freq_to_hz(sensor.sampling_frequency)
 plot_buf = deque(maxlen=WINDOW_SECONDS * fs)
@@ -492,7 +491,6 @@ for dur, label, note in GUIDED_INTRO:
     t0 += dur
 guided_total, next_idx = t0, 0
 
-
 def write_rows(batch):
     global csv_file, writer, rows_written
     if not batch:
@@ -506,14 +504,13 @@ def write_rows(batch):
     csv_file.flush()
     rows_written += len(batch)
 
-
 try:
     sensor.exec_command(SensorCommand.StartSignal)
     start_time = time.time()
     if not GUIDED_INTRO:
         set_phase(FREE_LABEL, "Recording. Use the number keys to label what's happening.")
 
-    while not run["stop"]:
+    while True:
         elapsed = time.time() - start_time
         if limit_sec and elapsed >= limit_sec:
             print("\n\nTime limit reached.")
@@ -594,6 +591,9 @@ try:
 except KeyboardInterrupt:
     print("\n\nStopped by user.")
 
+# ===========================================================================
+# 5. Stop, disconnect, save 
+# ===========================================================================
 finally:
     try:
         sensor.exec_command(SensorCommand.StopSignal)
@@ -613,6 +613,7 @@ finally:
     else:
         print("No samples received, nothing saved.")
 
+# Keep final graph on screen til user closes it
 if ui is not None and plt.fignum_exists(ui["fig"].number):
     print("Close the graph window to exit.")
     plt.ioff()
