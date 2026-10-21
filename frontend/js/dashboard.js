@@ -370,6 +370,9 @@
     refs.chartStatus = $('[data-chart-status]', root);
     refs.pauseBtn = $('[data-action="toggle-pause"]', root);
 
+    // EEG channel visibility controls
+    refs.channelToggles = $$('[data-channel-toggle]', root);
+
     refs.controllerPill = $('[data-controller-pill]', root);
     refs.startBtn = $('[data-action="start"]', root);
     refs.stopBtn = $('[data-action="stop"]', root);
@@ -388,6 +391,15 @@
     refs.logList = $('[data-log]', root);
 
     chart = BCI.createEEGChart($('[data-eeg-canvas]', root));
+
+    // Connect channel checkboxes to the EEG chart
+    refs.channelToggles.forEach((toggle) => {
+      toggle.addEventListener('change', () => {
+        const index = Number(toggle.dataset.channelToggle);
+        chart.setChannelVisible(index, toggle.checked);
+      });
+    });
+
     root.addEventListener('click', onClick);
     store.subscribe(render);
     render(store.state);

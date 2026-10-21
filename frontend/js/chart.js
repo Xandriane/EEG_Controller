@@ -19,6 +19,10 @@
     const N = Math.round(sampleRate * windowSec);
 
     const buffers = channels.map(() => new Float32Array(N));
+
+    // Track which EEG channels are visible
+    const visibleChannels = channels.map(() => true);
+
     const source = BCI.createEEGSource(channels.length);
 
     let head = 0;               // index where the next sample is written
@@ -166,6 +170,8 @@
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       channels.forEach((_, c) => {
+        if (!visibleChannels[c]) return;
+
         const mid = y0 + c * rowH + rowH / 2;
         const scale = (rowH / 2) / rangeUv;
         ctx.strokeStyle = colors.channels[c];
@@ -252,6 +258,9 @@
       setPaused(value) {
         paused = value;
       },
+      setChannelVisible(index, visible) {
+       visibleChannels[index] = visible;
+},
     };
   };
 })(window.BCI = window.BCI || {});

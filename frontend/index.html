@@ -130,6 +130,31 @@
             <span class="pill pill--off" data-chart-status>No signal</span>
             <button class="btn btn--ghost" data-action="toggle-pause" aria-pressed="false">Pause</button>
           </div>
+          <!-- Channel visibility controls added for EEG chart -->
+          <div class="channel-controls">
+            <span class="muted small">Channels:</span>
+
+            <label>
+              <input type="checkbox" data-channel-toggle="0" checked>
+              O1
+            </label>
+
+            <label>
+              <input type="checkbox" data-channel-toggle="1" checked>
+              O2
+            </label>
+
+            <label>
+              <input type="checkbox" data-channel-toggle="2" checked>
+              T3
+            </label>
+
+            <label>
+              <input type="checkbox" data-channel-toggle="3" checked>
+              T4
+            </label>
+          </div>
+          <!-- End channel visibility controls -->
         </header>
         <div class="chart-wrap">
           <canvas data-eeg-canvas role="img" aria-label="Live simulated EEG waveform for four channels"></canvas>

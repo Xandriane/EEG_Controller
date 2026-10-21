@@ -719,6 +719,25 @@ h2 {
   gap: 10px;
 }
 
+/* ---------- EEG channel visibility controls ---------- */
+
+.channel-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.channel-controls label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ---------- End EEG channel visibility controls ---------- */
+
 .chart-wrap {
   padding: 8px;
   background: var(--bg);
