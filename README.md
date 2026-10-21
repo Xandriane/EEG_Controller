@@ -12,7 +12,7 @@ cd frontend && python3 -m http.server 8000
 ```
 
 Screens:
-- **Dashboard**: headset connection and signal quality, live 4-channel EEG chart (pause/resume), current classification with class probabilities, confidence meter with threshold, start/stop/calibrate controls, active command status and activity log.
+- **Dashboard**: headset connection and per-electrode signal quality, an overall signal quality indicator (Good/Fair/Poor with a strength meter, a poor-signal warning and a tooltip on how it affects classification), live 4-channel EEG chart (pause/resume), current classification with class probabilities, confidence meter with threshold, start/stop/calibrate controls, active command status and activity log.
 - **Command Mapping**: per-class command dropdowns, enable/disable toggles, confidence threshold, shared-command warnings, save, discard and reset (with confirmation). Saved settings persist in the browser.
 - **Calibration**: guided per-class workflow with simulated results.
 

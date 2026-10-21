@@ -89,6 +89,40 @@
           <button class="btn btn--primary btn--block" data-action="toggle-connection" data-connect-btn>Connect headset</button>
         </article>
 
+        <!-- Signal quality indicator -->
+        <article class="card signal-card" data-signal-quality>
+          <header class="card__head">
+            <div class="sq-title">
+              <h2>Signal quality</h2>
+              <span class="tooltip" data-sq-tooltip>
+                <button class="tooltip__btn" type="button" aria-expanded="false" aria-describedby="signal-quality-tip" aria-label="How signal quality affects classification">?</button>
+                <span class="tooltip__bubble" id="signal-quality-tip" role="tooltip">
+                  Signal quality reflects how well the electrodes contact your scalp. Clean contact keeps the classifier's input close to what it was trained on. A noisy signal blurs the class boundaries, so confidence drops and predictions are more likely to be wrong.
+                </span>
+              </span>
+            </div>
+            <span class="pill pill--info" data-quality-source>Simulated</span>
+          </header>
+
+          <div class="sq-status">
+            <span class="sq-dot" data-sq-dot aria-hidden="true"></span>
+            <div class="sq-status__text">
+              <p class="sq-level" data-sq-level aria-live="polite">No signal</p>
+              <p class="muted small" data-sq-note>Connect the headset to measure electrode contact.</p>
+            </div>
+            <strong class="sq-score" data-sq-score>—</strong>
+          </div>
+
+          <div class="sq-strength" data-sq-strength role="img" aria-label="Signal strength: no signal"></div>
+
+          <div class="banner banner--danger" data-sq-warning role="status" hidden>
+            <strong>Poor signal.</strong>
+            <span>Predictions may be unreliable. Re-seat the headset and check electrode contact before trusting commands.</span>
+          </div>
+
+          <p class="fine muted" data-quality-fine>Simulated electrode contact for the prototype.</p>
+        </article>
+
         <!-- Classification -->
         <article class="card class-card" data-class-card>
           <header class="card__head">
@@ -347,6 +381,7 @@
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/chart.js"></script>
+  <script src="js/signalQuality.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/mapping.js"></script>
   <script src="js/calibration.js"></script>

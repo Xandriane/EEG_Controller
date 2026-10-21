@@ -34,7 +34,8 @@
     el.classList.add(className);
   };
 
-  const qualityTone = (q) => (q >= 80 ? 'good' : q >= 60 ? 'fair' : 'poor');
+  // Same good/fair/poor cut-offs as the signal quality card, kept in one place.
+  const qualityTone = (q) => BCI.signalQuality.levelFor(q);
 
   function buildLists(root) {
     refs.qualityList = $('[data-quality-list]', root);
