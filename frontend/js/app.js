@@ -43,10 +43,49 @@
     controller.textContent = controllerText;
   }
 
+  // Labels say "simulated" unless the EEG bridge supplies the headset data.
+  function renderDataSource() {
+    if (!BCI.hardware.isAvailable()) return;
+    const label = $('[data-data-source]');
+    if (label) label.textContent = 'Live headset · simulated classification';
+    const signal = $('[data-signal-source]');
+    if (signal) signal.textContent = 'Live 4-channel recording · 250 Hz · microvolts (µV)';
+    const canvas = $('[data-eeg-canvas]');
+    if (canvas) canvas.setAttribute('aria-label', 'Live EEG waveform for four channels');
+  }
+
+  // Dark is the default. The choice is remembered in this browser only.
+  const THEME_KEY = 'eeg-controller.theme';
+
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function renderTheme() {
+    const button = $('[data-action="toggle-theme"]');
+    if (button) button.textContent = currentTheme() === 'light' ? 'Dark mode' : 'Light mode';
+  }
+
+  function toggleTheme() {
+    const next = currentTheme() === 'light' ? 'dark' : 'light';
+    if (next === 'light') document.documentElement.dataset.theme = 'light';
+    else delete document.documentElement.dataset.theme;
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (err) {
+      // Storage can be blocked. The theme still changes for this visit.
+    }
+    renderTheme();
+    window.dispatchEvent(new Event('themechange'));
+  }
+
   function init() {
     BCI.dashboard.init();
     BCI.mapping.init();
     BCI.calibration.init();
+
+    renderTheme();
+    $('[data-action="toggle-theme"]').addEventListener('click', toggleTheme);
 
     BCI.store.subscribe(renderHeader);
     renderHeader(BCI.store.state);
@@ -54,6 +93,8 @@
     window.addEventListener('hashchange', showView);
     if (!location.hash) history.replaceState(null, '', '#/dashboard');
     showView();
+
+    BCI.hardware.detect().then(renderDataSource);
   }
 
   document.addEventListener('DOMContentLoaded', init);

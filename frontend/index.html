@@ -6,6 +6,12 @@
   <meta name="description" content="EEG brain-computer interface controller: live signal monitoring, classification and command mapping.">
   <title>EEG Controller</title>
   <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Apply the saved theme before the first paint to avoid a flash of dark content.
+    try {
+      if (localStorage.getItem('eeg-controller.theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch (err) { /* storage blocked: stay on the default dark theme */ }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -15,7 +21,7 @@
       <span class="brand__mark" aria-hidden="true">◉</span>
       <div class="brand__text">
         <strong>EEG Controller</strong>
-        <span>Prototype · simulated data</span>
+        <span data-data-source>Prototype · simulated data</span>
       </div>
     </div>
 
@@ -28,6 +34,7 @@
     <div class="topbar__status" aria-live="polite">
       <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
       <span class="pill pill--off" data-top-controller>Controller stopped</span>
+      <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
     </div>
   </header>
 
@@ -124,7 +131,7 @@
         <header class="card__head">
           <div>
             <h2>Live EEG signal</h2>
-            <p class="muted small">Simulated 4-channel recording · 250 Hz · microvolts (µV)</p>
+            <p class="muted small" data-signal-source>Simulated 4-channel recording · 250 Hz · microvolts (µV)</p>
           </div>
           <div class="chart-controls">
             <span class="pill pill--off" data-chart-status>No signal</span>
@@ -335,6 +342,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/hardware.js"></script>
   <script src="js/simulator.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>

@@ -8,8 +8,11 @@
  *    its class mapping is enabled, and the mapped command is not "No Action".
  *  - Commands only fire while the controller is running.
  *
- * Commands are simulated: they are logged and shown in the UI, but no key
- * presses are sent to the operating system.
+ * When the EEG bridge is running (hardware.js), connection status, electrode
+ * quality and samples come from the headband, and starting the controller
+ * records to CSV. Predictions, calibration and commands are still simulated:
+ * they are logged and shown in the UI, but no key presses are sent to the
+ * operating system.
  */
 (function (BCI) {
   'use strict';
@@ -37,6 +40,10 @@
 
   function connect() {
     if (store.state.device.status !== 'disconnected') return;
+    if (BCI.hardware.isAvailable()) {
+      BCI.hardware.connect();
+      return;
+    }
 
     store.set('device', { status: 'connecting' });
     store.log('system', 'Connecting to EEG headset…');
@@ -57,6 +64,11 @@
 
     if (store.state.controller.running) stopController('headset disconnected');
     if (store.state.calibration.status === 'running') cancelCalibration('headset disconnected');
+
+    if (BCI.hardware.isAvailable()) {
+      BCI.hardware.disconnect();
+      return;
+    }
 
     stopQualityMonitor();
     store.set('device', {
@@ -97,6 +109,7 @@
 
     store.set('controller', { running: true, startedAt: Date.now() });
     store.log('system', `Controller started. Predicting every ${CONFIG.predictionIntervalMs / 1000} s.`);
+    if (BCI.hardware.isAvailable()) BCI.hardware.startRecording();
     predictionTimer = setInterval(runPrediction, CONFIG.predictionIntervalMs);
     runPrediction();
   }
@@ -116,6 +129,7 @@
         ? `Controller stopped: ${reason}. Commands will not execute.`
         : 'Controller stopped. Predictions paused and commands will not execute.'
     );
+    if (BCI.hardware.isAvailable()) BCI.hardware.stopRecording();
   }
 
   // One classifier step: predict, apply the threshold and mapping rules, record the outcome.

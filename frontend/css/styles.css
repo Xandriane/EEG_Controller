@@ -1,5 +1,6 @@
 /* EEG Controller prototype: design tokens and component styles.
- * The app is dark-themed. Chart colours are read from the --ch-* and --grid tokens. */
+ * The app is dark by default, with a light theme (data-theme="light" on <html>).
+ * Chart colours are read from the --ch-* and --grid tokens. */
 
 :root {
   color-scheme: dark;
@@ -26,9 +27,46 @@
   --ch-2: #34d399;
   --ch-3: #fb923c;
 
+  --topbar-bg: rgb(10 15 22 / 0.92);
+  --overlay: rgb(2 6 12 / 0.65);
+  --shadow-md: 0 12px 30px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.5);
+
   --radius: 16px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Light theme. Status and channel colours are darkened so they stay readable on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #eef2f7;
+  --border: #d9e0ea;
+  --border-strong: #b7c3d2;
+  --text: #0f1b2a;
+  --text-muted: #4b5b70;
+  --text-dim: #6b7a8e;
+  --grid: #e3e9f1;
+
+  --accent: #0369a1;
+  --accent-ink: #ffffff;
+  --ok: #047857;
+  --warn: #b45309;
+  --danger: #b91c1c;
+  --info: #1d4ed8;
+
+  --ch-0: #0369a1;
+  --ch-1: #7e22ce;
+  --ch-2: #047857;
+  --ch-3: #c2410c;
+
+  --topbar-bg: rgb(255 255 255 / 0.92);
+  --overlay: rgb(15 27 42 / 0.35);
+  --shadow-md: 0 12px 30px rgb(15 27 42 / 0.12);
+  --shadow-lg: 0 24px 60px rgb(15 27 42 / 0.18);
 }
 
 *,
@@ -126,7 +164,7 @@ h2 {
   flex-wrap: wrap;
   gap: 16px;
   padding: 12px 24px;
-  background: rgb(10 15 22 / 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
@@ -1248,11 +1286,11 @@ select:disabled {
   border-radius: 16px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  box-shadow: var(--shadow-lg);
 }
 
 .modal::backdrop {
-  background: rgb(2 6 12 / 0.65);
+  background: var(--overlay);
 }
 
 .modal__body {
@@ -1294,7 +1332,7 @@ select:disabled {
   border: 1px solid var(--border-strong);
   border-left: 4px solid var(--info);
   border-radius: 10px;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.4);
+  box-shadow: var(--shadow-md);
   font-size: 14px;
   animation: toast-in 0.25s ease-out;
   transition: opacity 0.3s, transform 0.3s;
