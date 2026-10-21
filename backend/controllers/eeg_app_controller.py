@@ -30,7 +30,7 @@ class EEGAppController:
 
     async def pass_data_to_frontend(self, data: dict):
         # each message goes straight on to the browsers, we don't change the data
-        message = self.messages.from_eeg_data(data)
+        message = self.messages.build_eeg_message(data)
         await self.frontend.send_to_all_browsers(message)
 
     async def send_command_to_eeg_app(self, command: str):
