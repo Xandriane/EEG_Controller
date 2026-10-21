@@ -24,7 +24,7 @@ PIPE_WIDTH = 70
 PIPE_SPACING = 300  # Decrease frequency of pipe spawning
 
 # Add a variable 'lives' to allow for errors 
-lives = 3
+LIVES = 3
 
 # Define vector positions for background, player, pipes, and text
 BG = (135, 206, 235)
@@ -94,6 +94,7 @@ class Game:
         self.small_font = pygame.font.SysFont(None, 28)
         self.button = SpacebarButton()
         self.best = 0
+        self.lives = LIVES
         self.reset()
 
     # Method to reset game
@@ -139,7 +140,9 @@ class Game:
         # Event for when player hits an obstacle
         if self.collided():
             #self.lives -= 1
+            #if self.lives == 0:
             self.best = max(self.best, self.score)
+            self.lives = LIVES  # Reset lives to starting value
             self.state = "over"
 
     # Method for when player collides with obstacle
