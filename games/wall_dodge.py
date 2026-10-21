@@ -1,4 +1,4 @@
-"""Tron Dodge - a single-button game.
+"""Wall Dodge - a single-button game.
 
 You race forward down a neon grid tunnel while walls rush toward you. Press
 the button (spacebar for now, a blink later) and the game picks the right
@@ -91,7 +91,7 @@ class Game:
     def __init__(self):
         pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
-        pygame.display.set_caption("Tron Dodge (single button)")
+        pygame.display.set_caption("Wall Dodge (single button)")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("consolas,couriernew,monospace", 48, bold=True)
         self.small_font = pygame.font.SysFont("consolas,couriernew,monospace", 22, bold=True)
@@ -276,7 +276,7 @@ class Game:
         speed_text = self.small_font.render(f"SPEED {self.speed:.0f}", True, shade(CYAN, 0.7))
         self.screen.blit(speed_text, (16, 14))
         if self.state == "ready":
-            self.draw_text("TRON DODGE", HEIGHT // 2 - 150, color=CYAN)
+            self.draw_text("WALL DODGE", HEIGHT // 2 - 150, color=CYAN)
             self.draw_text("SPACE dodges the next wall - time it right", HEIGHT // 2 - 105, self.small_font)
             self.draw_text("Press SPACE to start", HEIGHT // 2 - 75, self.small_font, ORANGE)
         elif self.state == "over":
