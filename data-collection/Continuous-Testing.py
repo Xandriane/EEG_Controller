@@ -281,7 +281,7 @@ def csv_to_edf(csv_path, edf_path, rate, patient, start_dt):
             lo, hi = lo - 1, hi + 1
             h["physical_min"], h["physical_min"] = lo, hi
             
-    header = highlevel.make_header(patientname=patient, equipment="BrainBit2", startdate=startdt)
+    header = highlevel.make_header(patientname=patient, equipment="BrainBit2", startdate=start_dt)
     header["annotations"] = annotations
     highlevel.write_edf(edf_path, signals, sig_headers, header, file_type=pyedflib.FILETYPE_EDFPLUS)
     return True
@@ -326,7 +326,7 @@ def build_figure(names, participant):
 
     gs = GridSpec(3, 3, figure=fig, height_ratios=[1.1, 1.1, 0.9],
                   width_ratios=[1, 1, 0.85], hspace=0.55, wspace=0.3,
-                  left=0.06, right=0.97, top=0.91, bottom=0.09)
+                  left=0.06, right=0.97, top=0.91, bottom=0.1)
     ax_eeg = fig.add_subplot(gs[0:2, 0:2])
     ax_bands = fig.add_subplot(gs[0, 2])
     ax_status = fig.add_subplot(gs[1, 2])
@@ -376,7 +376,7 @@ def build_figure(names, participant):
     # Trend over the whole session
     trend_lines = {}
     for b in BANDS:
-        if b[0] in ("Theta", "Alpha", "Beta"):
+        if b[0] in ("Theta", "Alpha", "Beta", "Gamma"):
             (ln,) = ax_trend.plot([], [], color=b[3], linewidth=1.6, label=f"{b[0]} - {b[4]}")
             trend_lines[b[0]] = ln
     ax_trend.set_title("How the rhythms change over the session", loc="left",
@@ -405,19 +405,23 @@ def draw(ui, filt, rel, state, quality, header, trend_t, trend_v):
     n = filt.shape[1]
     scale = view["scale"]
     half = scale * 0.5
+    # Time axis: newest sample at 0, older samples negative
     t = (np.arange(len(filt)) - len(filt)) / fs
+    # Each channel gets its own horizontal lane, first channel on top
     offsets = [(n - 1 - i) * scale for i in range(n)]
 
     ax = ui["ax_eeg"]
     for i, ln in enumerate(ui["lines"]):
+        # Clip so a big spike can't spill into neighboring lanes
         ln.set_data(t, np.clip(filt[:, i], -half, half) + offsets[i])
     ax.set_ylim(-scale * 0.7, (n - 1) * scale + scale * 0.7)
     ax.set_yticks(offsets)
     ax.set_yticklabels(ui["names"])
     for i, lbl in enumerate(ax.get_yticklabels()):
         lbl.set_color(CHANNEL_COLORS[i % len(CHANNEL_COLORS)])
-    ui["scale_text"].set_text(f"{scale:.0f} µV between lanes  (up/down to zoom)")
+    ui["scale_text"].set_text(f"{scale:.0f} µV between lanes (up/down to zoom)")
 
+    # Rhythm bars + percentage labels (labels capped so inside plot)
     if rel is not None:
         for i, (bar, txt) in enumerate(zip(ui["bars"], ui["bar_texts"])):
             v = rel[i] * 100
@@ -425,17 +429,20 @@ def draw(ui, filt, rel, state, quality, header, trend_t, trend_v):
             txt.set_position((i, min(v, 92) + 2))
             txt.set_text(f"{v:.0f}%")
 
+    # Status panel
     title, desc, color = state
     ui["st_title"].set_text(title)
     ui["st_title"].set_color(color)
     ui["st_desc"].set_text(textwrap.fill(desc, 46))
 
+    # Signal quality, one line per channel
     rms, status = quality
     for i, txt in enumerate(ui["q_texts"]):
         label, c = status[i]
         txt.set_text(f"\u25cf {ui['names'][i]:<4} {label:<6} {rms[i]:6.1f} µV")
         txt.set_color(c)
 
+    # Session trend
     axt = ui["ax_trend"]
     if trend_t:
         x = np.array(trend_t) / 60
@@ -447,6 +454,7 @@ def draw(ui, filt, rel, state, quality, header, trend_t, trend_v):
             top = max(top, v[:, idx[name]].max() * 1.15)
         axt.set_xlim(0, max(1.0, x[-1] * 1.05))
         axt.set_ylim(0, top)
+    # Only draw events added since last call, otherwise lines pile up
     for when, label, c in events[ui["n_events"]:]:
         axt.axvline(when, color=c, linewidth=0.8, alpha=0.6, linestyle="--")
         axt.text(when, 0.97, f" {label}", transform=axt.get_xaxis_transform(),
@@ -465,7 +473,10 @@ if "inline" in backend.lower() or backend.lower() in ("agg", "pdf", "svg", "ps",
     print("  - Spyder: Tools > Preferences > IPython console > Graphics > Backend = Automatic,")
     print("    then restart the console.")
     print("  - Jupyter / VS Code notebook: run  %matplotlib qt  first, or")
-    print("  - simplest: run from a terminal with  python Continuous-Testing.py \n")
+    print("  - simplest: run from a terminal with  py .\\Continuous-Testing.py\n")
+
+if SAVE_EDF and highlevel is None:
+    print("Note: pyedflib isn't installed, so only the CSV will be saved (pip install pyedflib).")
 
 # ===========================================================================
 # 1. Participant name + duration
@@ -474,6 +485,7 @@ display_name, safe_name = ask_participant_name()
 limit_sec = ask_duration()
 stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 csv_path = f"{safe_name}_eeg_{stamp}.csv"
+edf_path = f"{safe_name}_eeg_{stamp}.edf"
 print(f"Data will be saved to: {csv_path}\n")
 
 # ===========================================================================
@@ -499,8 +511,9 @@ sensor = scanner.create_sensor(found[0])
 print("Connected:", sensor.name, sensor.state)
 print("Sampling frequency:", sensor.sampling_frequency)
 
+# Now that real rate is known, size the buffer to hold exactly WINDOW_SECONDS of samples
 fs = freq_to_hz(sensor.sampling_frequency)
-plot_buf = deque(maxlen=WINDOW_SECONDS * fs)
+plot_buf = deque(maxlen=WINDOW_SECONDS * fs) 
 
 # ===========================================================================
 # 3. Instructions
@@ -536,6 +549,7 @@ trend_t, trend_v = [], []
 last_trend = last_status = -1.0
 warned_no_data = False
 state = ("Waiting for data...", "", "#8b949e")
+rec_start = None        # this is for EDF 
 
 schedule, t0 = [], 0
 for dur, label, note in GUIDED_INTRO:
@@ -559,6 +573,7 @@ def write_rows(batch):
 try:
     sensor.exec_command(SensorCommand.StartSignal)
     start_time = time.time()
+    rec_start = datetime.now() 
     if not GUIDED_INTRO:
         set_phase(FREE_LABEL, "Recording. Use the number keys to label what's happening.")
 
@@ -662,6 +677,15 @@ finally:
     if csv_file:
         csv_file.close()
         print(f"Saved {rows_written:,} samples to {csv_path}")
+
+        # 6. EDF Copy, made from finished CSV. Wrapped in try/except so a 
+        # problem here can never cost a recording. CSV already saved
+        if SAVE_EDF:
+            try:
+                if csv_to_edf(csv_path, edf_path, fs, safe_name, rec_start):
+                    print(f"Saved EDF copy to {edf_path}")
+            except Exception as e:
+                print(f"Couldn't make the EDF file ({e}). The CSV is still saved.")
     else:
         print("No samples received, nothing saved.")
 
