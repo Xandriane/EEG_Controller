@@ -1,6 +1,7 @@
 # I used AI to help write this, but the planning was my own.
 
 from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 
 from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
@@ -9,6 +10,16 @@ from models.session import Session, SessionState
 from views.frontend_messages import FrontendMessages
 
 app = FastAPI(title="EEG Controller Backend")
+
+# only pages running on the same computer as the backend (localhost, any port) can call it from a browser
+LOCAL_ADDRESS_PATTERN: str = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=LOCAL_ADDRESS_PATTERN,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 # each class gets created once here, and the controllers get handed what they need
 session: Session = Session()
