@@ -8,9 +8,9 @@
  *    its class mapping is enabled, and the mapped command is not "No Action".
  *  - Commands only fire while the controller is running.
  *
- * When the EEG bridge is running (hardware.js), connection status, electrode
+ * When the backend is running (hardware.js), connection status, electrode
  * quality and samples come from the headband, and starting the controller
- * records to CSV. Predictions, calibration and commands are still simulated:
+ * starts a session in the backend. Predictions, calibration and commands are still simulated:
  * they are logged and shown in the UI, but no key presses are sent to the
  * operating system.
  */
@@ -109,7 +109,12 @@
 
     store.set('controller', { running: true, startedAt: Date.now() });
     store.log('system', `Controller started. Predicting every ${CONFIG.predictionIntervalMs / 1000} s.`);
-    if (BCI.hardware.isAvailable()) BCI.hardware.startRecording();
+    if (BCI.hardware.isAvailable()) {
+      // If the backend refuses (for example the EEG app is not running), go back to stopped.
+      BCI.hardware.startRecording().then((started) => {
+        if (!started && store.state.controller.running) stopController('the backend could not start a session', false);
+      });
+    }
     predictionTimer = setInterval(runPrediction, CONFIG.predictionIntervalMs);
     runPrediction();
   }
@@ -119,7 +124,8 @@
     stopController();
   }
 
-  function stopController(reason) {
+  // tellBackend is false when the backend never started a session, so there is nothing to stop there.
+  function stopController(reason, tellBackend = true) {
     clearInterval(predictionTimer);
     predictionTimer = null;
     store.set('controller', { running: false, startedAt: null });
@@ -129,7 +135,7 @@
         ? `Controller stopped: ${reason}. Commands will not execute.`
         : 'Controller stopped. Predictions paused and commands will not execute.'
     );
-    if (BCI.hardware.isAvailable()) BCI.hardware.stopRecording();
+    if (BCI.hardware.isAvailable() && tellBackend) BCI.hardware.stopRecording();
   }
 
   // One classifier step: predict, apply the threshold and mapping rules, record the outcome.
