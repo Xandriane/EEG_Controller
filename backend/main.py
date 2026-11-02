@@ -1,18 +1,25 @@
 # I used AI to help write this, but the planning was my own.
 
-from fastapi import FastAPI, WebSocket
+import re
+
+from fastapi import Body, FastAPI, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
+from controllers.session_controller import SessionController, SessionRuleError
 from models.headset import Headset
-from models.session import Session, SessionState
+from models.session import Session
 from views.frontend_messages import FrontendMessages
 
 app = FastAPI(title="EEG Controller Backend")
 
 # only pages running on the same computer as the backend (localhost, any port) can call it from a browser
 LOCAL_ADDRESS_PATTERN: str = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+
+# the code a WebSocket gets when it's turned away for not being allowed
+POLICY_VIOLATION_CODE: int = 1008
 
 app.add_middleware(
     CORSMiddleware,
@@ -26,7 +33,19 @@ session: Session = Session()
 headset: Headset = Headset()
 frontend_messages: FrontendMessages = FrontendMessages()
 frontend_controller: FrontendController = FrontendController()
-eeg_app_controller: EEGAppController = EEGAppController(session, frontend_controller, frontend_messages)
+eeg_app_controller: EEGAppController = EEGAppController(session, headset, frontend_controller, frontend_messages)
+session_controller: SessionController = SessionController(
+    session, eeg_app_controller, frontend_controller, frontend_messages)
+
+
+def is_local_page(origin: str | None) -> bool:
+    return origin is not None and re.fullmatch(LOCAL_ADDRESS_PATTERN, origin) is not None
+
+
+@app.exception_handler(SessionRuleError)
+async def session_rule_broken(request: Request, error: SessionRuleError):
+    # same shape the frontend already reads for errors
+    return JSONResponse(status_code=409, content={"ok": False, "error": str(error)})
 
 
 @app.get("/health")
@@ -37,19 +56,48 @@ def health():
 @app.get("/status")
 def status():
     # the frontend asks for this when the page loads to see if the headset is there
-    is_recording: bool = session.state == SessionState.RUNNING
-    return headset.build_status_summary(is_recording)
+    return headset.build_status_summary(session.is_recording())
+
+
+@app.post("/session/start")
+async def start_session(participant_id: str | None = Body(default=None, embed=True)):
+    return await session_controller.start_session(participant_id)
+
+
+@app.post("/session/stop")
+async def stop_session():
+    return await session_controller.stop_session()
+
+
+@app.post("/session/discard")
+async def discard_session():
+    return await session_controller.discard_session()
 
 
 @app.websocket("/ws/stream")
 async def stream_to_browsers(websocket: WebSocket):
-    # browsers connect here to get the live data
+    # browsers connect here to get the live data, but only pages running on this same computer
+    if not is_local_page(websocket.headers.get("origin")):
+        await websocket.close(code=POLICY_VIOLATION_CODE)
+        return
+
     await frontend_controller.accept_browser(websocket)
+
+    # a new browser gets caught up straight away instead of waiting for the next change
+    status_summary: dict = headset.build_status_summary(session.is_recording())
+    await frontend_controller.send_to_browser(websocket, frontend_messages.build_headset_status_message(status_summary))
+    await frontend_controller.send_to_browser(websocket, frontend_messages.build_session_state_message(session.state.value))
+
     await frontend_controller.wait_for_browser_to_leave(websocket)
 
 
 @app.websocket("/ws/app")
 async def receive_from_eeg_app(websocket: WebSocket):
-    # the EEG app connects here to send its data
+    # the EEG app connects here to send its data. A Python script sends no origin,
+    # but if a web page tries to connect here it has one, and it gets turned away
+    if websocket.headers.get("origin") is not None:
+        await websocket.close(code=POLICY_VIOLATION_CODE)
+        return
+
     await eeg_app_controller.accept_connection(websocket)
-    await eeg_app_controller.listen_for_data()
+    await eeg_app_controller.listen_for_data(websocket)

@@ -20,6 +20,10 @@ class FrontendController:
             if websocket in self.browsers:
                 self.browsers.remove(websocket)
 
+    async def send_to_browser(self, websocket: WebSocket, message: dict):
+        # just one browser, like a new one that needs to catch up
+        await websocket.send_json(message)
+
     async def send_to_all_browsers(self, message: dict):
         # one message out to every open browser, and if one has gone away I take it off the list
         for browser in list(self.browsers):

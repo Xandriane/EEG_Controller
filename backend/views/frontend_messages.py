@@ -4,9 +4,6 @@
 class FrontendMessages:
     """This builds the JSON messages the frontend receives. Each one has a type so the frontend knows what it's looking at."""
 
-    def build_eeg_message(self, data: dict) -> dict:
-        return {"type": "eeg", "payload": data}
-
     def build_session_state_message(self, state: str) -> dict:
         # e.g. "stopped" is what tells the frontend to show the Save button
         return {"type": "session_state", "payload": {"state": state}}
@@ -19,9 +16,9 @@ class FrontendMessages:
         # each sample is one value per channel, in microvolts
         return {"type": "eeg_samples", "payload": samples}
 
-    def build_signal_quality_message(self, channel_quality: list[int]) -> dict:
-        # 0 to 100 for each channel
-        return {"type": "signal_quality", "payload": {"quality": channel_quality}}
+    def build_signal_quality_message(self, channel_quality: list[str], channel_rms_uv: list[float] | None) -> dict:
+        # "good", "noisy" or "flat" for each channel, and the signal size in microvolts if the EEG app sent it
+        return {"type": "signal_quality", "payload": {"quality": channel_quality, "rms": channel_rms_uv}}
 
     def build_activity_log_message(self, text: str) -> dict:
         # shows up in the activity log on the dashboard
