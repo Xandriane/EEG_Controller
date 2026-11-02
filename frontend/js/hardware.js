@@ -149,12 +149,17 @@
         });
     },
 
+    // The backend keeps the stopped session until it's discarded, so Start is blocked until then.
     stopRecording() {
-      return request('/session/stop', 'POST').catch(reportFailure('stop recording'));
+      return request('/session/stop', 'POST')
+        .then(() => store.set('controller', { awaitingDiscard: true }))
+        .catch(reportFailure('stop recording'));
     },
 
     discardSession() {
-      return request('/session/discard', 'POST').catch(reportFailure('discard the session'));
+      return request('/session/discard', 'POST')
+        .then(() => store.set('controller', { awaitingDiscard: false }))
+        .catch(reportFailure('discard the session'));
     },
 
     // Returns the samples received since the last call, oldest first.

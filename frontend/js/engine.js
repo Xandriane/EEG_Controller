@@ -124,6 +124,12 @@
     stopController();
   }
 
+  // Throws away the stopped session in the backend so a new one can start. Only live mode has one.
+  function discard() {
+    if (!store.state.controller.awaitingDiscard) return;
+    BCI.hardware.discardSession();
+  }
+
   // tellBackend is false when the backend never started a session, so there is nothing to stop there.
   function stopController(reason, tellBackend = true) {
     clearInterval(predictionTimer);
@@ -257,6 +263,7 @@
     disconnect,
     start,
     stop,
+    discard,
     calibrate,
     cancelCalibration: () => cancelCalibration(),
   };

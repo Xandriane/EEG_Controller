@@ -64,7 +64,7 @@
       status: 'disconnected',                        // disconnected | connecting | connected
       quality: CONFIG.channels.map(() => 0),         // 0-100 per channel (simulated)
     },
-    controller: { running: false, startedAt: null },
+    controller: { running: false, startedAt: null, awaitingDiscard: false },   // awaitingDiscard: backend has a stopped session
     prediction: null,                                // latest prediction, see engine.js
     calibration: {
       status: 'idle',                                // idle | running | complete
