@@ -17,7 +17,7 @@ class Session:
 
     def __init__(self):
         self.participant_id: str | None = None   # anonymous ID, never a real name
-        self.state = SessionState.IDLE
+        self.state: SessionState = SessionState.IDLE
         self.started_at: datetime | None = None
         self.ended_at: datetime | None = None
 

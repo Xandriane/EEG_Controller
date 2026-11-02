@@ -222,3 +222,7 @@ backend/recordings/
 
 # Recordings done by data collection script
 data-collection/*.csv
+
+# Backend session recordings and database: participant data stays on a machine
+backend/data/
+*.db

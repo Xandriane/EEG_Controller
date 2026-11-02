@@ -7,6 +7,26 @@ class FrontendMessages:
     def build_eeg_message(self, data: dict) -> dict:
         return {"type": "eeg", "payload": data}
 
-    def build_session_message(self, state: str) -> dict:
+    def build_session_state_message(self, state: str) -> dict:
         # e.g. "stopped" is what tells the frontend to show the Save button
-        return {"type": "session", "state": state}
+        return {"type": "session_state", "payload": {"state": state}}
+
+    def build_headset_status_message(self, status_summary: dict) -> dict:
+        # whether the headset is connected, its channels, sample rate and quality
+        return {"type": "headset_status", "payload": status_summary}
+
+    def build_eeg_samples_message(self, samples: list[list[float]]) -> dict:
+        # each sample is one value per channel, in microvolts
+        return {"type": "eeg_samples", "payload": samples}
+
+    def build_signal_quality_message(self, channel_quality: list[int]) -> dict:
+        # 0 to 100 for each channel
+        return {"type": "signal_quality", "payload": {"quality": channel_quality}}
+
+    def build_activity_log_message(self, text: str) -> dict:
+        # shows up in the activity log on the dashboard
+        return {"type": "activity_log", "payload": {"message": text}}
+
+    def build_error_message(self, text: str) -> dict:
+        # shows up as a red pop-up on the dashboard
+        return {"type": "error", "payload": {"message": text}}

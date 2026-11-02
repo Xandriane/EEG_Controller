@@ -4,16 +4,18 @@ from fastapi import FastAPI, WebSocket
 
 from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
-from models.session import Session
+from models.headset import Headset
+from models.session import Session, SessionState
 from views.frontend_messages import FrontendMessages
 
 app = FastAPI(title="EEG Controller Backend")
 
 # each class gets created once here, and the controllers get handed what they need
-session = Session()
-messages = FrontendMessages()
-frontend = FrontendController()
-eeg_app = EEGAppController(session, frontend, messages)
+session: Session = Session()
+headset: Headset = Headset()
+frontend_messages: FrontendMessages = FrontendMessages()
+frontend_controller: FrontendController = FrontendController()
+eeg_app_controller: EEGAppController = EEGAppController(session, frontend_controller, frontend_messages)
 
 
 @app.get("/health")
@@ -21,15 +23,22 @@ def health():
     return {"status": "ok", "session": session.state}
 
 
+@app.get("/status")
+def status():
+    # the frontend asks for this when the page loads to see if the headset is there
+    is_recording: bool = session.state == SessionState.RUNNING
+    return headset.build_status_summary(is_recording)
+
+
 @app.websocket("/ws/stream")
 async def stream_to_browsers(websocket: WebSocket):
     # browsers connect here to get the live data
-    await frontend.accept_browser(websocket)
-    await frontend.wait_for_browser_to_leave(websocket)
+    await frontend_controller.accept_browser(websocket)
+    await frontend_controller.wait_for_browser_to_leave(websocket)
 
 
 @app.websocket("/ws/app")
 async def receive_from_eeg_app(websocket: WebSocket):
     # the EEG app connects here to send its data
-    await eeg_app.accept_connection(websocket)
-    await eeg_app.listen_for_data()
+    await eeg_app_controller.accept_connection(websocket)
+    await eeg_app_controller.listen_for_data()
