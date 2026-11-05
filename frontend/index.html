@@ -200,6 +200,13 @@
         <div class="chart-wrap">
           <canvas data-eeg-canvas role="img" aria-label="Live simulated EEG waveform for four channels"></canvas>
         </div>
+        <!-- What each electrode is over (10-20 system) -->
+        <dl class="channel-notes small muted">
+          <dt>O1 and O2</dt>
+          <dd>Back of the head, over the visual cortex. Alpha waves are strongest here when the eyes are closed.</dd>
+          <dt>T3 and T4</dt>
+          <dd>Sides of the head, over the temporal lobes. Involved in hearing, speech and memory. T3 is left, T4 is right.</dd>
+        </dl>
       </article>
 
       <div class="grid grid--bottom">
@@ -212,6 +219,7 @@
           <div class="btn-row">
             <button class="btn btn--success" data-action="start">Start controller</button>
             <button class="btn btn--ghost" data-action="stop" disabled>Stop controller</button>
+            <button class="btn btn--ghost-danger" data-action="discard" hidden>Discard session</button>
           </div>
           <button class="btn btn--block" data-action="calibrate">Calibrate headset</button>
           <p class="small muted" data-controller-hint>Connect the headset to enable the controller.</p>

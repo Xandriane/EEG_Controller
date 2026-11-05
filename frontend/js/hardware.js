@@ -1,27 +1,33 @@
-/* Connection to the local EEG bridge (backend/eeg_bridge.py).
+/* Connection to the local backend (backend/main.py).
  *
- * When the bridge is running, the headset status, electrode quality and EEG
- * samples come from the BrainBit 2 headband. When it is not running, the
- * prototype keeps using the simulated source, and this module does nothing.
+ * When the backend is running and the EEG app is sending to it, the headset
+ * status, electrode quality and EEG samples come from the BrainBit 2 headband.
+ * When the backend is not running, the prototype keeps using the simulated
+ * source, and this module does nothing.
  *
  * Classification, calibration and command outcomes are still simulated.
  */
 (function (BCI) {
   'use strict';
 
-  const BASE_URL = 'http://127.0.0.1:8765';
+  const BASE_URL = 'http://127.0.0.1:8001';
+  const STREAM_URL = 'ws://127.0.0.1:8001/ws/stream';
   const DETECT_TIMEOUT_MS = 800;
   const MAX_QUEUED_SAMPLES = BCI.CONFIG.sampleRate * 10; // keep at most 10 s for the chart
 
+  // The backend sends each channel's quality as a label. The dashboard works in
+  // 0-100 scores, so each label is shown as one of these.
+  const QUALITY_SCORE = { good: 90, noisy: 45, flat: 0 };
+
   const store = BCI.store;
   let available = false;
-  let events = null;
+  let stream = null;
   let queue = [];
 
   function request(path, method) {
     return fetch(BASE_URL + path, { method }).then(async (res) => {
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `Bridge responded with ${res.status}`);
+      if (!res.ok) throw new Error(body.error || `Backend responded with ${res.status}`);
       return body;
     });
   }
@@ -33,12 +39,16 @@
     };
   }
 
-  // Applies a status snapshot from the bridge and logs status changes once.
+  function toScores(labels) {
+    return labels.map((label) => QUALITY_SCORE[label] ?? 0);
+  }
+
+  // Applies a status snapshot from the backend and logs status changes once.
   function applyStatus(snapshot) {
     const previous = store.state.device.status;
     const status = snapshot.status;
     const quality = status === 'connected' && snapshot.quality.length
-      ? snapshot.quality
+      ? toScores(snapshot.quality)
       : BCI.CONFIG.channels.map(() => 0);
 
     store.set('device', { status, quality });
@@ -60,40 +70,43 @@
     }
   }
 
-  function listen() {
-    if (events) return;
-    events = new EventSource(`${BASE_URL}/events`);
-
-    events.addEventListener('status', (e) => applyStatus(JSON.parse(e.data)));
-
-    events.addEventListener('quality', (e) => {
+  // Every message from the backend is { type, payload }.
+  function handleMessage(type, payload) {
+    if (type === 'headset_status') {
+      applyStatus(payload);
+    } else if (type === 'signal_quality') {
       if (store.state.device.status !== 'connected') return;
-      store.set('device', { quality: JSON.parse(e.data).quality });
-    });
-
-    events.addEventListener('samples', (e) => {
-      const rows = JSON.parse(e.data);
-      for (let i = 0; i < rows.length; i++) queue.push(rows[i]);
+      store.set('device', { quality: toScores(payload.quality) });
+    } else if (type === 'eeg_samples') {
+      for (let i = 0; i < payload.length; i++) queue.push(payload[i]);
       if (queue.length > MAX_QUEUED_SAMPLES) queue.splice(0, queue.length - MAX_QUEUED_SAMPLES);
-    });
+    } else if (type === 'activity_log') {
+      store.log('system', payload.message);
+    } else if (type === 'error') {
+      store.log('system', payload.message);
+      BCI.ui.toast(payload.message, 'danger');
+    }
+  }
 
-    events.addEventListener('log', (e) => store.log('system', JSON.parse(e.data).message));
+  function listen() {
+    if (stream) return;
+    stream = new WebSocket(STREAM_URL);
 
-    events.addEventListener('problem', (e) => {
-      const { message } = JSON.parse(e.data);
-      store.log('system', message);
-      BCI.ui.toast(message, 'danger');
-    });
+    stream.onmessage = (e) => {
+      const { type, payload } = JSON.parse(e.data);
+      handleMessage(type, payload);
+    };
 
-    // EventSource retries on its own. Until the bridge answers again, show the headset as disconnected.
-    events.onerror = () => {
+    // Until the backend answers again, show the headset as disconnected.
+    stream.onclose = () => {
+      stream = null;
       if (store.state.device.status === 'disconnected') return;
-      store.log('system', 'Lost connection to the EEG bridge. Start it again and reload the page.');
+      store.log('system', 'Lost connection to the backend. Start it again and reload the page.');
       applyStatus({ status: 'disconnected', quality: [] });
     };
   }
 
-  // Resolves true when the bridge answers. Called once on page load.
+  // Resolves true when the backend answers. Called once on page load.
   function detect() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), DETECT_TIMEOUT_MS);
@@ -114,34 +127,39 @@
     detect,
     isAvailable: () => available,
 
+    // The EEG app finds and connects to the headband on its own, so there is
+    // nothing to ask the backend here. The status updates when the EEG app reports it.
     connect() {
-      // Show the scan right away. The bridge's status event confirms it.
-      store.set('device', { status: 'connecting' });
-      return request('/connect', 'POST').catch((err) => {
-        // Ask the bridge what state it is really in, since a refusal may mean it is already busy.
-        request('/status', 'GET')
-          .then(applyStatus)
-          .catch(() => applyStatus({ status: 'disconnected', quality: [] }));
-        reportFailure('connect to the headset')(err);
-      });
+      store.log('system', 'The EEG app connects to the headset on its own. Start it and the status will update here.');
+      BCI.ui.toast('Start the EEG app to connect the headset.', 'info');
     },
 
     disconnect() {
-      return request('/disconnect', 'POST').catch(reportFailure('disconnect the headset'));
+      store.log('system', 'The EEG app controls the headset connection. Close the EEG app to disconnect it.');
+      BCI.ui.toast('Close the EEG app to disconnect the headset.', 'info');
     },
 
+    // Resolves true when the backend started a session, false when it refused.
     startRecording() {
-      return request('/start', 'POST')
-        .then((res) => store.log('system', `Recording to ${res.path}`))
-        .catch(reportFailure('start recording'));
+      return request('/session/start', 'POST')
+        .then(() => true)
+        .catch((err) => {
+          reportFailure('start recording')(err);
+          return false;
+        });
     },
 
+    // The backend keeps the stopped session until it's discarded, so Start is blocked until then.
     stopRecording() {
-      return request('/stop', 'POST')
-        .then((res) => {
-          if (res.path) store.log('system', `Saved ${res.rows.toLocaleString()} samples to ${res.path}`);
-        })
+      return request('/session/stop', 'POST')
+        .then(() => store.set('controller', { awaitingDiscard: true }))
         .catch(reportFailure('stop recording'));
+    },
+
+    discardSession() {
+      return request('/session/discard', 'POST')
+        .then(() => store.set('controller', { awaitingDiscard: false }))
+        .catch(reportFailure('discard the session'));
     },
 
     // Returns the samples received since the last call, oldest first.
