@@ -2,10 +2,11 @@
  *
  * When the backend is running and the EEG app is sending to it, the headset
  * status, electrode quality and EEG samples come from the BrainBit 2 headband.
- * When the backend is not running, the prototype keeps using the simulated
- * source, and this module does nothing.
+ * When the backend is not running, no headset is available and the app shows
+ * it as disconnected. Nothing is simulated.
  *
- * Classification, calibration and command outcomes are still simulated.
+ * There is no classifier yet, so predictions, calibration and commands are not
+ * produced. See engine.js.
  */
 (function (BCI) {
   'use strict';
@@ -15,8 +16,9 @@
   const DETECT_TIMEOUT_MS = 800;
   const MAX_QUEUED_SAMPLES = BCI.CONFIG.sampleRate * 10; // keep at most 10 s for the chart
 
-  // The backend sends each channel's quality as a label. The dashboard works in
-  // 0-100 scores, so each label is shown as one of these.
+  // The backend sends each channel's quality label and, from the EEG app, its RMS
+  // signal size in µV. The dashboard works in 0-100 scores, so each channel is
+  // scored from its RMS. The label is used only when no RMS is sent.
   const QUALITY_SCORE = { good: 90, noisy: 45, flat: 0 };
 
   const store = BCI.store;
@@ -39,8 +41,21 @@
     };
   }
 
-  function toScores(labels) {
-    return labels.map((label) => QUALITY_SCORE[label] ?? 0);
+  // Score for one channel from its RMS signal size in µV. Typical EEG (about 10-50 µV)
+  // scores 100. It falls to 0 below 0.5 µV (flat, no contact) and above 150 µV (too noisy).
+  // Between those, it is a straight line. This is an approximation, not a clinical measure.
+  function scoreFromRms(rms) {
+    if (rms < 0.5) return 0;
+    if (rms < 10) return Math.round((100 * (rms - 0.5)) / 9.5);
+    if (rms <= 50) return 100;
+    return Math.max(0, Math.round((100 * (150 - rms)) / 100));
+  }
+
+  function toScores(labels, rmsValues) {
+    return labels.map((label, i) => {
+      const rms = rmsValues ? rmsValues[i] : null;
+      return typeof rms === 'number' ? scoreFromRms(rms) : (QUALITY_SCORE[label] ?? 0);
+    });
   }
 
   // Applies a status snapshot from the backend and logs status changes once.
@@ -48,7 +63,7 @@
     const previous = store.state.device.status;
     const status = snapshot.status;
     const quality = status === 'connected' && snapshot.quality.length
-      ? toScores(snapshot.quality)
+      ? toScores(snapshot.quality, snapshot.rms)
       : BCI.CONFIG.channels.map(() => 0);
 
     store.set('device', { status, quality });
@@ -76,7 +91,7 @@
       applyStatus(payload);
     } else if (type === 'signal_quality') {
       if (store.state.device.status !== 'connected') return;
-      store.set('device', { quality: toScores(payload.quality) });
+      store.set('device', { quality: toScores(payload.quality, payload.rms) });
     } else if (type === 'eeg_samples') {
       for (let i = 0; i < payload.length; i++) queue.push(payload[i]);
       if (queue.length > MAX_QUEUED_SAMPLES) queue.splice(0, queue.length - MAX_QUEUED_SAMPLES);
