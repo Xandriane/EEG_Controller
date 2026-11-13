@@ -39,16 +39,37 @@ while running:
 
     growth = max(0, min(100, growth))
 
+    if growth < 25:
+        stage = "Sprout"
+    elif growth < 50:
+        stage = "Small Plant"
+    elif growth < 75:
+        stage = "Growing Plant"
+    elif growth < 100:
+        stage = "Young Tree"
+    else:
+        stage = "Fully Grown"
+
     screen.fill((220, 235, 220))
 
     text = font.render(f"Calm Level: {calm_level}", True, (40, 40, 40))
     screen.blit(text, (30, 30))
+
+    stage_text = font.render(f"Growth Stage: {stage}", True, (40, 40, 40))
+    screen.blit(stage_text, (400, 30))
 
     pygame.draw.rect(screen, (180, 180, 180), (30, 80, 300, 30))
     pygame.draw.rect(screen, (70, 160, 90), (30, 80, calm_level * 3, 30))
 
     ground_y = 520
     center_x = WIDTH // 2
+
+        # Ground
+    pygame.draw.rect(
+        screen,
+        (120, 90, 60),
+        (0, ground_y, WIDTH, HEIGHT - ground_y)
+    )
 
     stem_height = int(growth * 3)
 
@@ -66,6 +87,55 @@ while running:
         (center_x, ground_y - stem_height),
         18
     )
+
+        # Visual growth stages
+    if growth >= 25:
+        # First leaf
+        pygame.draw.ellipse(
+            screen,
+            (70, 170, 80),
+            (center_x - 45, ground_y - stem_height + 20, 40, 20)
+        )
+
+    if growth >= 50:
+        # Second leaf
+        pygame.draw.ellipse(
+            screen,
+            (70, 170, 80),
+            (center_x + 5, ground_y - stem_height + 45, 40, 20)
+        )
+
+    if growth >= 75:
+        # Tree canopy begins to fill out
+        pygame.draw.circle(
+            screen,
+            (50, 140, 60),
+            (center_x - 25, ground_y - stem_height),
+            28
+        )
+
+        pygame.draw.circle(
+            screen,
+            (50, 140, 60),
+            (center_x + 25, ground_y - stem_height),
+            28
+        )
+
+    if growth >= 100:
+        # Flowers appear when fully grown
+        pygame.draw.circle(
+            screen,
+            (220, 120, 160),
+            (center_x - 30, ground_y - stem_height - 15),
+            8
+        )
+
+        pygame.draw.circle(
+            screen,
+            (220, 120, 160),
+            (center_x + 30, ground_y - stem_height - 15),
+            8
+        )
 
     pygame.display.flip()
     clock.tick(60)
