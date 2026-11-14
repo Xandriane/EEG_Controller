@@ -16,28 +16,66 @@ font = pygame.font.SysFont(None, 36)
 growth = 0
 growth_rate = 0.05
 
+final_time = None
+session_time = 60
+start_time = pygame.time.get_ticks()
+
+game_over = False
+won = False
+
+small_font = pygame.font.SysFont(None, 24)
+
+instructions = small_font.render(
+    "Stay calm to grow the tree. Up/Down arrows simulate EEG input.",
+    True,
+    (60, 60, 60)
+)
+
+
 running = True
 
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r and game_over:
+                calm_level = 50
+                growth = 0
+                start_time = pygame.time.get_ticks()
+                game_over = False
+                won = False
+                final_time = None
     keys = pygame.key.get_pressed()
 
-    if keys[pygame.K_UP]:
-        calm_level += 1
+    if not game_over:
+        if keys[pygame.K_UP]:
+            calm_level += 1
 
-    if keys[pygame.K_DOWN]:
-        calm_level -= 1
+        if keys[pygame.K_DOWN]:
+            calm_level -= 1
 
     calm_level = max(0, min(100, calm_level))
 
-    if calm_level >= 70:
-        growth += growth_rate
-    elif calm_level < 40:
-        growth -= growth_rate
+    if not game_over:
+        if calm_level >= 70:
+            growth += growth_rate
+        elif calm_level < 40:
+            growth -= growth_rate
 
     growth = max(0, min(100, growth))
+
+    elapsed_time = (pygame.time.get_ticks() - start_time) // 1000
+    time_left = max(0, session_time - elapsed_time)
+
+    if growth >= 100 and not game_over:
+        game_over = True
+        won = True
+        final_time = time_left
+    elif time_left == 0 and not game_over:
+        game_over = True
+        final_time = 0
 
     if growth < 25:
         stage = "Sprout"
@@ -58,13 +96,19 @@ while running:
     stage_text = font.render(f"Growth Stage: {stage}", True, (40, 40, 40))
     screen.blit(stage_text, (400, 30))
 
+    display_time = final_time if game_over else time_left
+    timer_text = font.render(f"Time: {display_time}", True, (40, 40, 40))
+    screen.blit(timer_text, (600, 80))
+
+    screen.blit(instructions, (30, 130))
+
     pygame.draw.rect(screen, (180, 180, 180), (30, 80, 300, 30))
     pygame.draw.rect(screen, (70, 160, 90), (30, 80, calm_level * 3, 30))
 
     ground_y = 520
     center_x = WIDTH // 2
 
-        # Ground
+    # Ground
     pygame.draw.rect(
         screen,
         (120, 90, 60),
@@ -88,7 +132,7 @@ while running:
         18
     )
 
-        # Visual growth stages
+    # Visual growth stages
     if growth >= 25:
         # First leaf
         pygame.draw.ellipse(
@@ -136,6 +180,21 @@ while running:
             (center_x + 30, ground_y - stem_height - 15),
             8
         )
+    if game_over:
+        if won:
+            message = "Tree Fully Grown!"
+        else:
+            message = "Session Complete"
+
+        end_text = font.render(message, True, (40, 40, 40))
+        restart_text = small_font.render(
+            "Press R to start a new session",
+            True,
+            (60, 60, 60)
+        )
+
+        screen.blit(end_text, (300, 200))
+        screen.blit(restart_text, (290, 240))
 
     pygame.display.flip()
     clock.tick(60)
