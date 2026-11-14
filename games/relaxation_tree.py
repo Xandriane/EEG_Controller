@@ -116,13 +116,14 @@ while running:
     )
 
     stem_height = int(growth * 3)
+    trunk_width = 20 + int(growth / 2)
 
     pygame.draw.line(
         screen,
-        (50, 130, 60),
+        (110, 75, 45),
         (center_x, ground_y),
         (center_x, ground_y - stem_height),
-        8
+        trunk_width
     )
 
     pygame.draw.circle(
@@ -132,6 +133,66 @@ while running:
         18
     )
 
+    # Second top leaf appears as the plant gets larger
+    if growth >= 40:
+        pygame.draw.circle(
+            screen,
+            (60, 150, 70),
+            (center_x + 28, ground_y - stem_height + 5),
+            18
+        )
+    # Third top leaf appears on the left for symmetry
+    if growth >= 55:
+        pygame.draw.circle(
+            screen,
+            (60, 150, 70),
+            (center_x - 28, ground_y - stem_height + 5),
+            18
+        )
+
+    # Additional leaves appear as the tree continues growing
+    if growth >= 60:
+        pygame.draw.ellipse(
+            screen,
+            (70, 170, 80),
+            (center_x + 15, ground_y - stem_height + 35, 45, 22)
+        )
+
+    if growth >= 65:
+        pygame.draw.ellipse(
+            screen,
+            (70, 170, 80),
+            (center_x - 55, ground_y - stem_height + 50, 45, 22)
+        )
+
+    if growth >= 70:
+        pygame.draw.ellipse(
+            screen,
+            (65, 165, 75),
+            (center_x + 10, ground_y - stem_height + 75, 45, 22)
+        )
+
+    if growth >= 75:
+        pygame.draw.ellipse(
+            screen,
+            (65, 165, 75),
+            (center_x - 50, ground_y - stem_height + 90, 45, 22)
+        )
+
+    if growth >= 80:
+        pygame.draw.ellipse(
+            screen,
+            (60, 155, 70),
+            (center_x + 5, ground_y - stem_height + 115, 50, 24)
+        )
+
+    if growth >= 85:
+        pygame.draw.ellipse(
+            screen,
+            (60, 155, 70),
+            (center_x - 45, ground_y - stem_height + 135, 50, 24)
+        )
+    
     # Visual growth stages
     if growth >= 25:
         # First leaf
@@ -150,19 +211,28 @@ while running:
         )
 
     if growth >= 75:
-        # Tree canopy begins to fill out
+    # Canopy grows wider as the tree matures
+        canopy_size = 28 + int((growth - 75) * 1.2)
+
         pygame.draw.circle(
             screen,
             (50, 140, 60),
-            (center_x - 25, ground_y - stem_height),
-            28
+            (center_x - canopy_size // 2, ground_y - stem_height),
+            canopy_size
         )
 
         pygame.draw.circle(
             screen,
             (50, 140, 60),
-            (center_x + 25, ground_y - stem_height),
-            28
+            (center_x + canopy_size // 2, ground_y - stem_height),
+            canopy_size
+        )
+
+        pygame.draw.circle(
+            screen,
+            (55, 150, 65),
+            (center_x, ground_y - stem_height - canopy_size // 2),
+            canopy_size
         )
 
     if growth >= 100:
@@ -193,8 +263,8 @@ while running:
             (60, 60, 60)
         )
 
-        screen.blit(end_text, (300, 200))
-        screen.blit(restart_text, (290, 240))
+        screen.blit(end_text, (560, 250))
+        screen.blit(restart_text, (535, 290))
 
     pygame.display.flip()
     clock.tick(60)
