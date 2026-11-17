@@ -123,3 +123,15 @@ async def receive_from_eeg_app(websocket: WebSocket):
 
     await eeg_app_controller.accept_connection(websocket)
     await eeg_app_controller.listen_for_data(websocket)
+
+
+@app.websocket("/ws/games")
+async def stream_to_games(websocket: WebSocket):
+    # games connect here to get artifact events. Like the EEG app, a game is a Python
+    # script and sends no origin, so a web page (which always has one) gets turned away
+    if websocket.headers.get("origin") is not None:
+        await websocket.close(code=POLICY_VIOLATION_CODE)
+        return
+
+    await frontend_controller.accept_game(websocket)
+    await frontend_controller.wait_for_game_to_leave(websocket)

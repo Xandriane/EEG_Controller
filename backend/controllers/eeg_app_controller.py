@@ -105,6 +105,8 @@ class EEGAppController:
         elif message_type == "error":
             await self.frontend_controller.send_to_all_browsers(
                 self.frontend_messages.build_error_message(self.read_text(payload)))
+        elif message_type == "artifact_event":
+            await self.handle_artifact_event(payload)
         else:
             print(f"Ignored a message from the EEG app with an unknown type: {message_type}", flush=True)
 
@@ -156,16 +158,20 @@ class EEGAppController:
             self.frontend_messages.build_eeg_samples_message(samples))
 
     async def handle_artifact_event(self, payload: dict):
-        # e.g. {"label": "artifact", "active": true}: a blink, movement or jaw artifact has started (or ended, active false).
-        # It's shown on the dashboard as it happens, so it isn't kept
+        # e.g. {"label": "artifact", "active": true}: an artifact has started (or ended, active false).
+        # The dashboard sees both. Games only get the start, so one artifact counts as one press.
+        # A message without "active" (e.g. fake_artifact_sender.py) counts as a start.
         label = payload["label"]
-        active = payload["active"]
+        active = payload.get("active", True)
         if not isinstance(label, str) or not label:
             raise ValueError(f"artifact_event label needs to be text, got {label}")
         if not isinstance(active, bool):
             raise ValueError(f"artifact_event active needs to be true or false, got {active}")
         await self.frontend_controller.send_to_all_browsers(
             self.frontend_messages.build_artifact_event_message(label, active))
+        if active:
+            await self.frontend_controller.send_to_all_games(
+                self.frontend_messages.build_artifact_event_message(label, active))
 
     async def handle_headset_mode(self, payload: dict):
         # e.g. {"mode": "signal"}, sent by the EEG app after it switches. It's the source of truth for the mode
