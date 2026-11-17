@@ -99,6 +99,8 @@ class EEGAppController:
         elif message_type == "error":
             await self.frontend_controller.send_to_all_browsers(
                 self.frontend_messages.build_error_message(self.read_text(payload)))
+        elif message_type == "artifact_event":
+            await self.handle_artifact_event(payload)
         else:
             print(f"Ignored a message from the EEG app with an unknown type: {message_type}", flush=True)
 
@@ -148,6 +150,16 @@ class EEGAppController:
             self.session.add_samples(samples)
         await self.frontend_controller.send_to_all_browsers(
             self.frontend_messages.build_eeg_samples_message(samples))
+
+    async def handle_artifact_event(self, payload: dict):
+        # e.g. {"label": "artifact"}, a blink, clench or other spike the EEG app detected.
+        # "artifact" is the catch-all when the kind can't be told apart.
+        # this isn't tied to a session, games need events whenever the headset is on
+        label = payload["label"]
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"artifact_event label needs to be text, got {label}")
+        await self.frontend_controller.send_to_all_games(
+            self.frontend_messages.build_artifact_event_message(label))
 
     async def handle_eeg_app_leaving(self):
         self.eeg_app_connection = None

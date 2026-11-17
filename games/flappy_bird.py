@@ -8,7 +8,7 @@ import sys
 import pygame
 
 # Import Controls
-from controls import SpacebarButton
+from controls import single_button
 
 # Define game resolution and framerate
 WIDTH, HEIGHT = 800, 600
@@ -92,7 +92,7 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 48)
         self.small_font = pygame.font.SysFont(None, 28)
-        self.button = SpacebarButton()
+        self.button = single_button()  # spacebar, or EEG artifacts when run with --eeg
         self.best = 0
         self.lives = LIVES
         self.reset()

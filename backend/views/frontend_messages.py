@@ -27,3 +27,7 @@ class FrontendMessages:
     def build_error_message(self, text: str) -> dict:
         # shows up as a red pop-up on the dashboard
         return {"type": "error", "payload": {"message": text}}
+
+    def build_artifact_event_message(self, label: str) -> dict:
+        # a blink, clench or other artifact the EEG app detected, can be specific type of artifact or just "artifact" as generic catchall
+        return {"type": "artifact_event", "payload": {"label": label}}
