@@ -7,9 +7,8 @@
  * timers, so it cannot affect the engine, chart or any other card.
  *
  * The score is the mean of the per-electrode contact scores in
- * `state.device.quality`, which the engine simulates once per second (see
- * engine.js). The card is labelled "Simulated" for that reason; app.js swaps
- * the label when the EEG bridge supplies real headband quality instead.
+ * `state.device.quality`, which comes from the headband through the backend
+ * (see hardware.js). The card shows "No data" until a headset is connected.
  */
 (function (BCI) {
   'use strict';

@@ -21,7 +21,7 @@
       <span class="brand__mark" aria-hidden="true">◉</span>
       <div class="brand__text">
         <strong>EEG Controller</strong>
-        <span data-data-source>Prototype · simulated data</span>
+        <span data-data-source>Headset not connected</span>
       </div>
     </div>
 
@@ -101,7 +101,7 @@
                 </span>
               </span>
             </div>
-            <span class="pill pill--info" data-quality-source>Simulated</span>
+            <span class="pill pill--info" data-quality-source>No data</span>
           </header>
 
           <div class="sq-status">
@@ -120,7 +120,7 @@
             <span>Predictions may be unreliable. Re-seat the headset and check electrode contact before trusting commands.</span>
           </div>
 
-          <p class="fine muted" data-quality-fine>Simulated electrode contact for the prototype.</p>
+          <p class="fine muted" data-quality-fine>Electrode contact comes from the headband once it is connected.</p>
         </article>
 
         <!-- Classification -->
@@ -156,7 +156,7 @@
             <span>100%</span>
           </div>
           <p class="small" data-confidence-note>No prediction yet.</p>
-          <p class="fine muted">Simulated confidence for demonstration. It is not a measure of model accuracy.</p>
+          <p class="fine muted">Confidence comes from the classifier. No classifier is connected yet.</p>
         </article>
       </div>
 
@@ -165,7 +165,7 @@
         <header class="card__head">
           <div>
             <h2>Live EEG signal</h2>
-            <p class="muted small" data-signal-source>Simulated 4-channel recording · 250 Hz · microvolts (µV)</p>
+            <p class="muted small" data-signal-source>4-channel headband recording · 250 Hz · microvolts (µV)</p>
           </div>
           <div class="chart-controls">
             <span class="pill pill--off" data-chart-status>No signal</span>
@@ -198,7 +198,7 @@
           <!-- End channel visibility controls -->
         </header>
         <div class="chart-wrap">
-          <canvas data-eeg-canvas role="img" aria-label="Live simulated EEG waveform for four channels"></canvas>
+          <canvas data-eeg-canvas role="img" aria-label="Live EEG waveform for four channels"></canvas>
         </div>
         <!-- What each electrode is over (10-20 system) -->
         <dl class="channel-notes small muted">
@@ -247,7 +247,7 @@
             </div>
           </div>
           <p class="small" data-outcome-reason>No command yet. Connect the headset and start the controller.</p>
-          <p class="fine muted">Commands are simulated and shown here. No key presses are sent to your computer.</p>
+          <p class="fine muted">Commands appear here once a classifier is connected. No key presses are sent to your computer yet.</p>
         </article>
 
         <!-- Activity log -->
@@ -364,7 +364,7 @@
       <article class="card" data-cal-results hidden>
         <header class="card__head">
           <h2>Results</h2>
-          <span class="pill pill--info">Simulated</span>
+          <span class="pill pill--info">Not available</span>
         </header>
         <table class="table">
           <thead>
@@ -375,7 +375,7 @@
             <tr><th scope="row">Average</th><td></td><td class="num" data-cal-mean>—</td></tr>
           </tfoot>
         </table>
-        <p class="fine muted">These scores are generated for the prototype to show the workflow. They do not reflect a trained model.</p>
+        <p class="fine muted">Calibration needs a classifier, which is not connected yet. No results are shown until it is.</p>
       </article>
     </section>
   </main>
@@ -385,7 +385,6 @@
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
   <script src="js/hardware.js"></script>
-  <script src="js/simulator.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/chart.js"></script>

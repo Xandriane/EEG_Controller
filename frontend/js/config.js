@@ -9,7 +9,7 @@
   'use strict';
 
   BCI.CONFIG = Object.freeze({
-    sampleRate: 250,             // Hz (simulated headset rate)
+    sampleRate: 250,             // Hz (BrainBit 2 sample rate)
     displayWindowSec: 4,         // seconds of EEG shown on the chart
     displayRangeUv: 80,          // chart y-axis spans +/- this many microvolts
     channels: ['O1', 'O2', 'T3', 'T4'],

@@ -945,7 +945,7 @@ h2 {
 .chart-wrap canvas {
   display: block;
   width: 100%;
-  height: clamp(260px, 40vh, 400px);
+  height: clamp(360px, 65vh, 720px);
 }
 
 /* What each channel is over, shown under the chart */
