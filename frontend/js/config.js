@@ -20,6 +20,9 @@
     thresholdMax: 0.95,
     thresholdStep: 0.05,
     defaultThreshold: 0.7,
+    // Electrode contact (resistance in ohms). PLACEHOLDER values, to be checked on a real headset.
+    // At or below goodMaxOhm is green, up to fairMaxOhm is amber, above that is red.
+    contact: { goodMaxOhm: 500000, fairMaxOhm: 1000000 },
   });
 
   // EEG classes the model can output. Add or rename entries here to change

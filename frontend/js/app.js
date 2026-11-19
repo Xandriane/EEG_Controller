@@ -3,11 +3,11 @@
   'use strict';
 
   const { $, $$ } = BCI.ui;
-  const VIEWS = ['dashboard', 'mapping', 'calibration'];
+  const VIEWS = ['contact', 'dashboard', 'mapping', 'calibration'];
 
   function currentView() {
     const name = location.hash.replace(/^#\/?/, '');
-    return VIEWS.includes(name) ? name : 'dashboard';
+    return VIEWS.includes(name) ? name : 'contact';
   }
 
   function showView() {
@@ -91,6 +91,7 @@
     BCI.signalQuality.init();
     BCI.mapping.init();
     BCI.calibration.init();
+    BCI.contact.init();
 
     renderTheme();
     $('[data-action="toggle-theme"]').addEventListener('click', toggleTheme);
@@ -99,7 +100,7 @@
     renderHeader(BCI.store.state);
 
     window.addEventListener('hashchange', showView);
-    if (!location.hash) history.replaceState(null, '', '#/dashboard');
+    if (!location.hash) history.replaceState(null, '', '#/contact');
     showView();
 
     BCI.hardware.detect().then(renderDataSource);

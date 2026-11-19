@@ -25,6 +25,11 @@ class Headset:
         self.sample_rate_hz: int = 250
         self.channel_quality: list[str] = self.no_reading()
         self.channel_rms_uv: list[float] | None = None   # signal size in microvolts, only if the EEG app sends it
+        self.resistance_ohm: dict[str, float | None] | None = None   # electrode resistance per channel, None = no reading
+        self.mode: str = "contact"   # "contact" (checking electrodes, no signal) or "signal" (streaming), set by the EEG app
+
+    def update_mode(self, mode: str):
+        self.mode = mode
 
     def no_reading(self) -> list[str]:
         return [ChannelQuality.FLAT.value] * len(self.channel_names)
@@ -37,16 +42,22 @@ class Headset:
         self.sample_rate_hz = sample_rate_hz
         self.channel_quality = self.no_reading()
         self.channel_rms_uv = None
+        self.resistance_ohm = None
 
     def update_channel_quality(self, channel_quality: list[str], channel_rms_uv: list[float] | None):
         self.channel_quality = channel_quality
         self.channel_rms_uv = channel_rms_uv
+
+    def update_resistance(self, resistance_ohm: dict[str, float | None]):
+        # latest electrode resistance in ohms, e.g. {"O1": 210000.0, "O2": None, ...}
+        self.resistance_ohm = resistance_ohm
 
     def reset_to_disconnected(self):
         # the EEG app went away, so we can't know anything about the headset anymore
         self.connection_status = ConnectionStatus.DISCONNECTED
         self.channel_quality = self.no_reading()
         self.channel_rms_uv = None
+        self.resistance_ohm = None
 
     def build_status_summary(self, is_recording: bool) -> dict:
         return {
@@ -55,5 +66,7 @@ class Headset:
             "sampleRate": self.sample_rate_hz,
             "quality": self.channel_quality,
             "rms": self.channel_rms_uv,
+            "resistance": self.resistance_ohm,
+            "mode": self.mode,
             "recording": is_recording,
         }

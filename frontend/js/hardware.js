@@ -66,7 +66,9 @@
       ? toScores(snapshot.quality, snapshot.rms)
       : BCI.CONFIG.channels.map(() => 0);
 
-    store.set('device', { status, quality });
+    const resistance = status === 'connected' && snapshot.resistance ? snapshot.resistance : null;
+    const mode = snapshot.mode || 'contact';
+    store.set('device', { status, quality, resistance, mode });
 
     if (status !== 'connected') queue = [];
 
@@ -92,6 +94,19 @@
     } else if (type === 'signal_quality') {
       if (store.state.device.status !== 'connected') return;
       store.set('device', { quality: toScores(payload.quality, payload.rms) });
+    } else if (type === 'resistance') {
+      if (store.state.device.status !== 'connected') return;
+      store.set('device', { resistance: payload });
+    } else if (type === 'artifact_event') {
+      // the headset detected a blink, movement or jaw artifact. Shown on the dashboard's Active command card
+      if (store.state.device.status !== 'connected') return;
+      const now = Date.now();
+      store.set('artifact', {
+        label: payload.label,
+        active: payload.active,
+        at: payload.active ? now : store.state.artifact.at,   // when the artifact last started
+        seq: store.state.artifact.seq + 1,
+      });
     } else if (type === 'eeg_samples') {
       for (let i = 0; i < payload.length; i++) queue.push(payload[i]);
       if (queue.length > MAX_QUEUED_SAMPLES) queue.splice(0, queue.length - MAX_QUEUED_SAMPLES);
@@ -169,6 +184,27 @@
       return request('/session/stop', 'POST')
         .then(() => store.set('controller', { awaitingDiscard: true }))
         .catch(reportFailure('stop recording'));
+    },
+
+    // Leaves the electrode check and starts streaming the signal. Resolves true when the backend accepted it.
+    // The mode change itself arrives through the stream (headset_status), once the EEG app has switched.
+    startSignalStream() {
+      return request('/headset/signal/start', 'POST')
+        .then(() => true)
+        .catch((err) => {
+          reportFailure('start the signal')(err);
+          return false;
+        });
+    },
+
+    // Goes back to the electrode check, which stops the signal. Refused while a session is recording.
+    startContactCheck() {
+      return request('/headset/contact/start', 'POST')
+        .then(() => true)
+        .catch((err) => {
+          reportFailure('check electrode contact')(err);
+          return false;
+        });
     },
 
     discardSession() {

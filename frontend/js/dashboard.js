@@ -222,6 +222,16 @@
     if (isNew) lastPredictionSeq = p.seq;
   }
 
+  // Shows the headset's artifact state on the Active command card. Runs after renderPrediction,
+  // so while an artifact is on it replaces the mapping text, and when it ends the mapping text comes back.
+  function renderArtifact(state) {
+    const { artifact } = state;
+    if (artifact.active) refs.mapText.textContent = 'Artifact Detected';
+    refs.artifactLine.textContent = artifact.at
+      ? `Last artifact started at ${timeOfDay(artifact.at)}.`
+      : 'No artifact detected yet.';
+  }
+
   function renderChartStatus(state) {
     const connected = state.device.status === 'connected';
     const text = !connected ? 'No signal' : paused ? 'Paused' : 'Live';
@@ -295,6 +305,7 @@
     renderDevice(state);
     renderController(state);
     renderPrediction(state);
+    renderArtifact(state);
     renderChartStatus(state);
     renderLog(state);
   }
@@ -394,6 +405,7 @@
     refs.keycap = $('[data-keycap]', root);
     refs.outcome = $('[data-outcome]', root);
     refs.outcomeReason = $('[data-outcome-reason]', root);
+    refs.artifactLine = $('[data-artifact-line]', root);
 
     refs.logList = $('[data-log]', root);
 

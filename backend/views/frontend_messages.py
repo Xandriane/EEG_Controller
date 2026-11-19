@@ -20,6 +20,15 @@ class FrontendMessages:
         # "good", "noisy" or "flat" for each channel, and the signal size in microvolts if the EEG app sent it
         return {"type": "signal_quality", "payload": {"quality": channel_quality, "rms": channel_rms_uv}}
 
+    def build_resistance_message(self, resistance_ohm: dict[str, float | None]) -> dict:
+        # electrode resistance in ohms per channel, None when there's no reading for that electrode
+        return {"type": "resistance", "payload": resistance_ohm}
+
+    def build_artifact_event_message(self, label: str, active: bool) -> dict:
+        # a blink, movement or jaw artifact the EEG app detected. "artifact" is the catch-all label.
+        # active is true when it starts and false when it's over
+        return {"type": "artifact_event", "payload": {"label": label, "active": active}}
+
     def build_activity_log_message(self, text: str) -> dict:
         # shows up in the activity log on the dashboard
         return {"type": "activity_log", "payload": {"message": text}}

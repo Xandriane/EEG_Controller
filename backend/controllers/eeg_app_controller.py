@@ -93,6 +93,12 @@ class EEGAppController:
             await self.handle_signal_quality(payload)
         elif message_type == "eeg_samples":
             await self.handle_eeg_samples(payload)
+        elif message_type == "resistance":
+            await self.handle_resistance(payload)
+        elif message_type == "headset_mode":
+            await self.handle_headset_mode(payload)
+        elif message_type == "artifact_event":
+            await self.handle_artifact_event(payload)
         elif message_type == "activity_log":
             await self.frontend_controller.send_to_all_browsers(
                 self.frontend_messages.build_activity_log_message(self.read_text(payload)))
@@ -148,6 +154,40 @@ class EEGAppController:
             self.session.add_samples(samples)
         await self.frontend_controller.send_to_all_browsers(
             self.frontend_messages.build_eeg_samples_message(samples))
+
+    async def handle_artifact_event(self, payload: dict):
+        # e.g. {"label": "artifact", "active": true}: a blink, movement or jaw artifact has started (or ended, active false).
+        # It's shown on the dashboard as it happens, so it isn't kept
+        label = payload["label"]
+        active = payload["active"]
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"artifact_event label needs to be text, got {label}")
+        if not isinstance(active, bool):
+            raise ValueError(f"artifact_event active needs to be true or false, got {active}")
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_artifact_event_message(label, active))
+
+    async def handle_headset_mode(self, payload: dict):
+        # e.g. {"mode": "signal"}, sent by the EEG app after it switches. It's the source of truth for the mode
+        mode = payload["mode"]
+        if mode not in ("contact", "signal"):
+            raise ValueError(f"headset mode needs to be contact or signal, got {mode}")
+        self.headset.update_mode(mode)
+        await self.send_headset_status_to_browsers()
+
+    async def handle_resistance(self, payload: dict):
+        # e.g. {"O1": 210000.0, "O2": null, "T3": 480000.0, "T4": 95000.0}, electrode resistance in ohms.
+        # null means the electrode gave no reading (for example, not touching the skin)
+        resistance: dict[str, float | None] = {}
+        for name in self.headset.channel_names:
+            value = payload.get(name)
+            if value is not None and (not is_number(value) or value < 0):
+                raise ValueError(f"resistance for {name} needs a number of 0 or more, or null, got {value}")
+            resistance[name] = None if value is None else float(value)
+
+        self.headset.update_resistance(resistance)
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_resistance_message(resistance))
 
     async def handle_eeg_app_leaving(self):
         self.eeg_app_connection = None

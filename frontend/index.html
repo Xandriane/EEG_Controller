@@ -6,6 +6,7 @@
   <meta name="description" content="EEG brain-computer interface controller: live signal monitoring, classification and command mapping.">
   <title>EEG Controller</title>
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/contact.css">
   <script>
     // Apply the saved theme before the first paint to avoid a flash of dark content.
     try {
@@ -26,6 +27,7 @@
     </div>
 
     <nav class="tabs" aria-label="Primary">
+      <a class="tab" href="#/contact" data-nav="contact">Electrode Contact Quality</a>
       <a class="tab" href="#/dashboard" data-nav="dashboard">Dashboard</a>
       <a class="tab" href="#/mapping" data-nav="mapping">Command Mapping</a>
       <a class="tab" href="#/calibration" data-nav="calibration">Calibration</a>
@@ -39,6 +41,86 @@
   </header>
 
   <main class="app" id="main">
+
+    <!-- Screen 0: Electrode contact check (before the dashboard) -->
+    <section class="view" id="view-contact" aria-labelledby="contact-title" hidden>
+      <div class="page-head">
+        <div>
+          <h1 id="contact-title">Electrode Contact Quality</h1>
+          <p class="muted">Check each electrode before you start. A light turns green when its contact is good enough.</p>
+        </div>
+      </div>
+
+      <article class="card contact-summary">
+        <header class="card__head">
+          <h2>Overall</h2>
+          <span class="pill pill--off" data-contact-status>Not connected</span>
+        </header>
+        <p data-contact-summary>Connect the headset to check electrode contact.</p>
+        <div class="btn-row">
+          <button class="btn btn--primary" type="button" data-contact-continue disabled>Continue to dashboard</button>
+          <button class="btn btn--ghost" type="button" data-contact-recheck hidden>Re-check electrodes</button>
+        </div>
+      </article>
+
+      <div class="contact-map">
+        <!-- Top row: the sides of the head (T3, T4), spread wider apart -->
+        <div class="contact-row contact-row--temporal">
+          <article class="card contact-card" data-contact-card="T3">
+            <div class="contact-light" data-contact-light aria-hidden="true"></div>
+            <div class="contact-info">
+              <h2>T3</h2>
+              <p class="muted small">Left side</p>
+            </div>
+            <div class="contact-reading">
+              <strong data-contact-value>—</strong>
+              <span class="small" data-contact-label>No reading</span>
+            </div>
+          </article>
+
+          <article class="card contact-card" data-contact-card="T4">
+            <div class="contact-light" data-contact-light aria-hidden="true"></div>
+            <div class="contact-info">
+              <h2>T4</h2>
+              <p class="muted small">Right side</p>
+            </div>
+            <div class="contact-reading">
+              <strong data-contact-value>—</strong>
+              <span class="small" data-contact-label>No reading</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Bottom row: the back of the head (O1, O2), a narrower pair -->
+        <div class="contact-row contact-row--occipital">
+          <article class="card contact-card" data-contact-card="O1">
+            <div class="contact-light" data-contact-light aria-hidden="true"></div>
+            <div class="contact-info">
+              <h2>O1</h2>
+              <p class="muted small">Back left</p>
+            </div>
+            <div class="contact-reading">
+              <strong data-contact-value>—</strong>
+              <span class="small" data-contact-label>No reading</span>
+            </div>
+          </article>
+
+          <article class="card contact-card" data-contact-card="O2">
+            <div class="contact-light" data-contact-light aria-hidden="true"></div>
+            <div class="contact-info">
+              <h2>O2</h2>
+              <p class="muted small">Back right</p>
+            </div>
+            <div class="contact-reading">
+              <strong data-contact-value>—</strong>
+              <span class="small" data-contact-label>No reading</span>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <p class="fine muted">Resistance is in ohms: kΩ is thousands, MΩ is millions. Green is at or below 500 kΩ, amber up to 1 MΩ, red above that. These are placeholder limits until they are checked on a real headset.</p>
+    </section>
 
     <!-- Screen 1: Dashboard -->
     <section class="view" id="view-dashboard" aria-labelledby="dashboard-title" hidden>
@@ -247,6 +329,7 @@
             </div>
           </div>
           <p class="small" data-outcome-reason>No command yet. Connect the headset and start the controller.</p>
+          <p class="small" data-artifact-line>No artifact detected yet.</p>
           <p class="fine muted">Commands appear here once a classifier is connected. No key presses are sent to your computer yet.</p>
         </article>
 
@@ -392,6 +475,7 @@
   <script src="js/dashboard.js"></script>
   <script src="js/mapping.js"></script>
   <script src="js/calibration.js"></script>
+  <script src="js/contact.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

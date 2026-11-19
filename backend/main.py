@@ -74,6 +74,28 @@ async def discard_session():
     return await session_controller.discard_session()
 
 
+async def request_headset_mode(mode: str, command: str) -> dict:
+    # the EEG app does the switch and reports back with a headset_mode message
+    if not eeg_app_controller.is_connected():
+        raise SessionRuleError("The EEG app isn't connected, so the headset can't switch modes.")
+    await eeg_app_controller.send_command_to_eeg_app(command)
+    return {"ok": True, "requested": mode}
+
+
+@app.post("/headset/contact/start")
+async def start_contact_check():
+    # electrode check: measures resistance, no signal. Not allowed during a recording
+    if session.is_recording():
+        raise SessionRuleError("Stop the session before checking electrode contact.")
+    return await request_headset_mode("contact", "start_contact_check")
+
+
+@app.post("/headset/signal/start")
+async def start_signal_stream():
+    # leaves the electrode check and starts streaming the signal to the dashboard
+    return await request_headset_mode("signal", "start_signal")
+
+
 @app.websocket("/ws/stream")
 async def stream_to_browsers(websocket: WebSocket):
     # browsers connect here to get the live data, but only pages running on this same computer
