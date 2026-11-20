@@ -1,0 +1,69 @@
+/* Focus and relaxation card on the dashboard. Colour tokens come from styles.css. */
+
+.mental-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mental-row,
+.band-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 56px;
+  align-items: center;
+  gap: 12px;
+}
+
+.mental-row__value,
+.band-row__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.band-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.band-row__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.band-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.mental-subhead {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* two columns on wide screens: the attention and relaxation bars, and the band list */
+.mental-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.mental-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.band-chart {
+  width: 100%;
+  height: 170px;
+  display: block;
+}

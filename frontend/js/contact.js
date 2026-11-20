@@ -129,7 +129,11 @@
     render(store.state);
     BCI.hardware.startSignalStream().then((ok) => {
       busy = false;
-      if (ok) location.hash = '#/dashboard';
+      if (ok) {
+        // unlock the other screens before moving, or the router would send the user straight back here
+        store.set('flow', { continued: true });
+        location.hash = '#/dashboard';
+      }
       else render(store.state);
     });
   }

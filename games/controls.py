@@ -19,6 +19,8 @@ import pygame
 # where the backend sends artifact events to games (see backend/main.py)
 GAMES_URL = "ws://127.0.0.1:8001/ws/games"
 RECONNECT_SECONDS = 3
+# levels older than this are treated as missing, so a game doesn't keep acting on a stale reading
+LEVELS_STALE_SECONDS = 2.0
 
 
 class ButtonInput:
@@ -76,6 +78,9 @@ class EEGClient:
         self.url = url
         self.events = queue.Queue()
         self.connected = False
+        self._levels = None          # newest attention and relaxation from the backend
+        self._levels_at = 0.0
+        self._lock = threading.Lock()
         threading.Thread(target=self._listen, daemon=True).start()
 
     def _listen(self):
@@ -101,10 +106,29 @@ class EEGClient:
             message = json.loads(text)
         except ValueError:
             return
-        if message.get("type") == "artifact_event":
-            label = message.get("payload", {}).get("label")
-            if isinstance(label, str):
-                self.events.put(label)
+        payload = message.get("payload", {})
+        if message.get("type") == "levels":
+            # attention and relaxation (0-100, relative to the calibration), about twice a second once streaming
+            with self._lock:
+                self._levels = payload
+                self._levels_at = time.monotonic()
+            return
+        label = payload.get("label")
+        if not isinstance(label, str):
+            return
+        if message.get("type") == "artifact_event" and payload.get("active", True):
+            # an artifact started (active true, or an older message with no flag). Each start is one press
+            self.events.put(label)
+
+    def levels(self):
+        """The newest levels, or None if nothing has arrived recently.
+
+        A dict with calibrated (bool), attention and relaxation. Both levels are None until the calibration is done.
+        """
+        with self._lock:
+            if self._levels is None or time.monotonic() - self._levels_at > LEVELS_STALE_SECONDS:
+                return None
+            return dict(self._levels)
 
     def take_events(self):
         """Return every artifact label received since the last call, oldest first."""
@@ -145,3 +169,42 @@ def single_button():
     if use_eeg():
         return EEGArtifactButton(EEGClient())
     return SpacebarButton()
+
+
+def wants_quit(events):
+    """True when the window is closed or Escape is pressed. Every game checks this, so Escape exits any game."""
+    return any(e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE) for e in events)
+
+
+# ---------------------------------------------------------------------------
+# Window. Each game draws on a canvas of its own fixed size (its WIDTH x HEIGHT),
+# and present() scales that canvas to fill the screen, keeping its shape.
+# Games start full screen. Pass --windowed to get a larger window instead.
+# ---------------------------------------------------------------------------
+_window = None
+_canvas = None
+
+
+def open_game_window(width, height, caption):
+    """Opens the game window and returns the canvas to draw on."""
+    global _window, _canvas
+    pygame.init()
+    pygame.display.set_caption(caption)
+    if "--windowed" in sys.argv:
+        _window = pygame.display.set_mode((width * 2, height * 2))
+    else:
+        info = pygame.display.Info()
+        _window = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN)
+    _canvas = pygame.Surface((width, height))
+    return _canvas
+
+
+def present():
+    """Scales the game canvas to fill the window, keeping its shape, and shows it. Call this instead of display.flip()."""
+    window_w, window_h = _window.get_size()
+    scale = min(window_w / _canvas.get_width(), window_h / _canvas.get_height())
+    size = (int(_canvas.get_width() * scale), int(_canvas.get_height() * scale))
+    scaled = pygame.transform.smoothscale(_canvas, size)
+    _window.fill((0, 0, 0))
+    _window.blit(scaled, ((window_w - size[0]) // 2, (window_h - size[1]) // 2))
+    pygame.display.flip()

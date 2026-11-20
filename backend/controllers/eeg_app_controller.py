@@ -10,6 +10,13 @@ from views.frontend_messages import FrontendMessages
 
 # these only check the data, they never change it
 
+def clamp_level(value) -> float | None:
+    # a level from the Emotions library, kept to 0-100 (relative values can go past 100), or None if it isn't a number
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return max(0.0, min(100.0, float(value)))
+
+
 def is_number(value) -> bool:
     # True and False count as numbers in Python, so they're ruled out on purpose
     return isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -97,6 +104,10 @@ class EEGAppController:
             await self.handle_resistance(payload)
         elif message_type == "headset_mode":
             await self.handle_headset_mode(payload)
+        elif message_type == "mental_state":
+            await self.handle_mental_state(payload)
+        elif message_type == "battery":
+            await self.handle_battery(payload)
         elif message_type == "artifact_event":
             await self.handle_artifact_event(payload)
         elif message_type == "activity_log":
@@ -105,8 +116,6 @@ class EEGAppController:
         elif message_type == "error":
             await self.frontend_controller.send_to_all_browsers(
                 self.frontend_messages.build_error_message(self.read_text(payload)))
-        elif message_type == "artifact_event":
-            await self.handle_artifact_event(payload)
         else:
             print(f"Ignored a message from the EEG app with an unknown type: {message_type}", flush=True)
 
@@ -159,7 +168,7 @@ class EEGAppController:
 
     async def handle_artifact_event(self, payload: dict):
         # e.g. {"label": "artifact", "active": true}: an artifact has started (or ended, active false).
-        # The dashboard sees both. Games only get the start, so one artifact counts as one press.
+        # The dashboard shows both. Games count only the start, so one artifact is one press.
         # A message without "active" (e.g. fake_artifact_sender.py) counts as a start.
         label = payload["label"]
         active = payload.get("active", True)
@@ -172,6 +181,31 @@ class EEGAppController:
         if active:
             await self.frontend_controller.send_to_all_games(
                 self.frontend_messages.build_artifact_event_message(label, active))
+
+    async def handle_mental_state(self, payload: dict):
+        # e.g. {"attention": 55.0, "relaxation": 40.0, "calibrated": false, "calibrationPercent": 0,
+        #       "bands": {"delta": 10.0, "theta": 12.0, "alpha": 30.0, "beta": 35.0, "gamma": 13.0}}
+        # Attention and relaxation estimates from the Emotions library. Shown on the dashboard only, not kept
+        if not isinstance(payload, dict):
+            raise ValueError(f"mental_state needs an object, got {payload}")
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_mental_state_message(payload))
+        # the games get the relative levels, clamped to 0-100, and only once the calibration is done
+        calibrated = payload.get("calibrated") is True
+        attention = clamp_level(payload.get("attentionRel")) if calibrated else None
+        relaxation = clamp_level(payload.get("relaxationRel")) if calibrated else None
+        artifact = payload.get("artifact") is True
+        await self.frontend_controller.send_to_all_games(
+            self.frontend_messages.build_game_levels_message(calibrated, attention, relaxation, artifact))
+
+    async def handle_battery(self, payload: dict):
+        # e.g. {"percent": 82}, sent by the EEG app when the headband's battery level changes
+        percent = payload["percent"]
+        if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100:
+            raise ValueError(f"battery needs a whole percent from 0 to 100, got {percent}")
+        self.headset.update_battery(percent)
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_battery_message(percent))
 
     async def handle_headset_mode(self, payload: dict):
         # e.g. {"mode": "signal"}, sent by the EEG app after it switches. It's the source of truth for the mode

@@ -1,5 +1,7 @@
 import pygame
 
+from controls import single_button, open_game_window, present, wants_quit
+
 pygame.init()
 
 # -----------------------------
@@ -8,8 +10,11 @@ pygame.init()
 WIDTH = 800
 HEIGHT = 600
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+screen = open_game_window(WIDTH, HEIGHT, "EEG Racecar")
 pygame.display.set_caption("EEG Racecar")
+
+# the dodge button: spacebar, or EEG artifacts when run with --eeg
+button = single_button()
 
 clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 36)
@@ -78,23 +83,25 @@ while running:
     # -----------------------------
     # Event handling
     # -----------------------------
-    for event in pygame.event.get():
+    events = pygame.event.get()
 
-        if event.type == pygame.QUIT:
+    # An artifact (or the spacebar) makes the car dodge. Checked every frame so artifacts are never missed
+    if button.pressed(events) and not game_over:
+
+        # Only allow a new dodge if we are not already dodging
+        if dodge_frames == 0:
+            # Adjust dodge time based on current game speed
+            dodge_frames = int(dodge_duration * (8 / obstacle_speed))
+
+            # Alternate dodge direction
+            dodge_direction *= -1
+
+    for event in events:
+
+        if wants_quit([event]):   # window closed, or Escape
             running = False
 
         if event.type == pygame.KEYDOWN:
-
-            # SPACE simulates an EEG artifact
-            if event.key == pygame.K_SPACE and not game_over:
-
-                # Only allow a new dodge if we are not already dodging
-                if dodge_frames == 0:
-                    # Adjust dodge time based on current game speed
-                    dodge_frames = int(dodge_duration * (8 / obstacle_speed))
-
-                    # Alternate dodge direction
-                    dodge_direction *= -1
 
             # R restarts after a crash
             if event.key == pygame.K_r and game_over:
@@ -300,7 +307,7 @@ while running:
         screen.blit(restart_text, (330, 290))
 
 
-    pygame.display.flip()
+    present()
     clock.tick(60)
 
 

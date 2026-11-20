@@ -20,6 +20,22 @@ class FrontendMessages:
         # "good", "noisy" or "flat" for each channel, and the signal size in microvolts if the EEG app sent it
         return {"type": "signal_quality", "payload": {"quality": channel_quality, "rms": channel_rms_uv}}
 
+    def build_mental_state_message(self, estimate: dict) -> dict:
+        # attention and relaxation (Emotions library), the band shares, and the calibration progress
+        return {"type": "mental_state", "payload": estimate}
+
+    def build_game_levels_message(self, calibrated: bool, attention: float | None, relaxation: float | None,
+                                  artifact: bool) -> dict:
+        # attention and relaxation for the games, relative to the calibration and clamped to 0-100.
+        # Both are None until the calibration is done. artifact is true while the Emotions library
+        # is holding its last values, so the games should not act on them
+        return {"type": "levels", "payload": {"calibrated": calibrated, "attention": attention,
+                                              "relaxation": relaxation, "artifact": artifact}}
+
+    def build_battery_message(self, percent: int) -> dict:
+        # headband battery level in percent
+        return {"type": "battery", "payload": {"percent": percent}}
+
     def build_resistance_message(self, resistance_ohm: dict[str, float | None]) -> dict:
         # electrode resistance in ohms per channel, None when there's no reading for that electrode
         return {"type": "resistance", "payload": resistance_ohm}

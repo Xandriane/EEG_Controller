@@ -65,9 +65,14 @@
       quality: CONFIG.channels.map(() => 0),         // 0-100 per channel (from the headband)
       resistance: null,                              // ohms per channel, e.g. { O1: 210000, O2: null, ... }; null = no reading
       mode: 'contact',                               // contact (electrode check, no signal) | signal (streaming)
+      battery: null,                                 // headband battery in percent, null until reported
     },
     controller: { running: false, startedAt: null, awaitingDiscard: false },   // awaitingDiscard: backend has a stopped session
     prediction: null,                                // latest prediction, see engine.js
+    // attention and relaxation from the Emotions library. seq changes on each new estimate; at is when it arrived
+    mental: { seq: 0, at: null, attention: null, relaxation: null, attentionRel: null, relaxationRel: null,
+              calibrated: false, calibrationPercent: 0, artifact: false, bands: null, calibrationRequested: false },
+    flow: { continued: false },                      // true once "Continue to dashboard" has been pressed (or the signal was already streaming)
     artifact: { label: null, active: false, at: null, seq: 0 },   // artifact the headset detected (blink, movement, jaw): active while it's on; at = when it last started
     calibration: {
       status: 'idle',                                // idle | running | complete

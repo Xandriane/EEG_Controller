@@ -68,7 +68,10 @@
 
     const resistance = status === 'connected' && snapshot.resistance ? snapshot.resistance : null;
     const mode = snapshot.mode || 'contact';
-    store.set('device', { status, quality, resistance, mode });
+    const battery = status === 'connected' && typeof snapshot.battery === 'number' ? snapshot.battery : null;
+    store.set('device', { status, quality, resistance, mode, battery });
+    // the signal was already streaming (for example after a page reload), so Continue was already pressed
+    if (status === 'connected' && mode === 'signal') store.set('flow', { continued: true });
 
     if (status !== 'connected') queue = [];
 
@@ -81,7 +84,12 @@
 
     if (status === 'disconnected' && previous !== 'disconnected') {
       store.setPrediction(null);
-      if (previous === 'connected') store.log('system', 'Headset disconnected.');
+      if (previous === 'connected') {
+        store.log('system', 'Headset disconnected.');
+        // the session can't go on without the headset, so return to the electrode check and lock the other screens
+        store.set('flow', { continued: false });
+        location.hash = '#/contact';
+      }
       if (store.state.controller.running) BCI.engine.stop();
       if (store.state.calibration.status === 'running') BCI.engine.cancelCalibration();
     }
@@ -94,9 +102,18 @@
     } else if (type === 'signal_quality') {
       if (store.state.device.status !== 'connected') return;
       store.set('device', { quality: toScores(payload.quality, payload.rms) });
+    } else if (type === 'battery') {
+      if (store.state.device.status !== 'connected') return;
+      store.set('device', { battery: payload.percent });
     } else if (type === 'resistance') {
       if (store.state.device.status !== 'connected') return;
       store.set('device', { resistance: payload });
+    } else if (type === 'mental_state') {
+      // attention and relaxation estimates from the Emotions library, sent about twice a second while streaming
+      if (store.state.device.status !== 'connected') return;
+      // calibrationRequested stays true from the press until the library reports the calibration finished
+      const requested = store.state.mental.calibrationRequested && !payload.calibrated;
+      store.set('mental', { ...payload, at: Date.now(), seq: store.state.mental.seq + 1, calibrationRequested: requested });
     } else if (type === 'artifact_event') {
       // the headset detected a blink, movement or jaw artifact. Shown on the dashboard's Active command card
       if (store.state.device.status !== 'connected') return;
@@ -203,6 +220,32 @@
         .then(() => true)
         .catch((err) => {
           reportFailure('check electrode contact')(err);
+          return false;
+        });
+    },
+
+    // Starts the calibration (about 30 s, sitting still with eyes open). The backend refuses it unless the signal is running.
+    calibrateFocus() {
+      // the progress starts again from 0% at once, and the values stay hidden until the calibration finishes
+      store.set('mental', { calibrationRequested: true, calibrated: false, calibrationPercent: 0, artifact: false });
+      return request('/mental/calibrate', 'POST')
+        .then(() => true)
+        .catch((err) => {
+          store.set('mental', { calibrationRequested: false });
+          reportFailure('start calibration')(err);
+          return false;
+        });
+    },
+
+    // Stops a calibration in progress. The backend starts the library again, so nothing is calibrated afterwards.
+    cancelFocusCalibration() {
+      return request('/mental/calibrate/cancel', 'POST')
+        .then(() => {
+          store.set('mental', { calibrationRequested: false, calibrated: false, calibrationPercent: 0, artifact: false });
+          return true;
+        })
+        .catch((err) => {
+          reportFailure('cancel calibration')(err);
           return false;
         });
     },

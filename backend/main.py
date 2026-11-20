@@ -2,12 +2,13 @@
 
 import re
 
-from fastapi import Body, FastAPI, Request, WebSocket
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
+from controllers.games_controller import GAMES, GamesController
 from controllers.session_controller import SessionController, SessionRuleError
 from models.headset import Headset
 from models.session import Session
@@ -94,6 +95,50 @@ async def start_contact_check():
 async def start_signal_stream():
     # leaves the electrode check and starts streaming the signal to the dashboard
     return await request_headset_mode("signal", "start_signal")
+
+
+@app.post("/mental/calibrate")
+async def calibrate_mental_state():
+    # the dashboard's calibration button: the person sits still, eyes open, for a short time to set the baseline
+    if not eeg_app_controller.is_connected():
+        raise SessionRuleError("The EEG app isn't connected, so calibration can't start.")
+    if headset.mode != "signal":
+        raise SessionRuleError("Start the signal before calibrating.")
+    await eeg_app_controller.send_command_to_eeg_app("start_calibration")
+    return {"ok": True}
+
+
+@app.post("/mental/calibrate/cancel")
+async def cancel_mental_calibration():
+    # stops a calibration in progress and drops any baseline, so the values stay hidden until the next calibration
+    if not eeg_app_controller.is_connected():
+        raise SessionRuleError("The EEG app isn't connected, so there's no calibration to cancel.")
+    await eeg_app_controller.send_command_to_eeg_app("cancel_calibration")
+    return {"ok": True}
+
+
+games_controller: GamesController = GamesController()
+
+
+@app.get("/games")
+def list_games():
+    # the Games page reads this to show each game and whether it's running
+    return {"games": games_controller.status()}
+
+
+@app.post("/games/{game_id}/play")
+def play_game(game_id: str, request: Request):
+    # starting a program is only allowed from a page on this computer, like the WebSocket endpoints
+    if not is_local_page(request.headers.get("origin")):
+        raise HTTPException(status_code=403, detail="Games can only be started from this computer.")
+    if game_id not in GAMES:
+        raise HTTPException(status_code=404, detail=f"There's no game called {game_id}.")
+    if not GAMES[game_id]["ready"]:
+        raise HTTPException(status_code=409, detail=f"{GAMES[game_id]['title']} isn't available yet.")
+    try:
+        return games_controller.play(game_id)
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 
 
 @app.websocket("/ws/stream")

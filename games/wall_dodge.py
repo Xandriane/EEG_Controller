@@ -12,7 +12,7 @@ import sys
 
 import pygame
 
-from controls import single_button
+from controls import single_button, open_game_window, present, wants_quit
 
 WIDTH, HEIGHT = 800, 600
 FPS = 60
@@ -90,7 +90,7 @@ class Obstacle:
 class Game:
     def __init__(self):
         pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.screen = open_game_window(WIDTH, HEIGHT, "Wall Dodge")
         pygame.display.set_caption("Wall Dodge (single button)")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("consolas,couriernew,monospace", 48, bold=True)
@@ -283,12 +283,12 @@ class Game:
             self.draw_text("DEREZZED", HEIGHT // 2 - 130, color=(255, 80, 80))
             self.draw_text(f"Walls cleared {self.passed}   Best {self.best}", HEIGHT // 2 - 85, self.small_font)
             self.draw_text("Press SPACE to restart", HEIGHT // 2 - 55, self.small_font, ORANGE)
-        pygame.display.flip()
+        present()
 
     def run(self):
         while True:
             events = pygame.event.get()
-            if any(e.type == pygame.QUIT for e in events):
+            if wants_quit(events):   # window closed, or Escape
                 break
             dt = min(self.clock.tick(FPS) / 1000, 0.05)
             self.update(dt, self.button.pressed(events))

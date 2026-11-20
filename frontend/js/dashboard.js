@@ -227,6 +227,7 @@
   function renderArtifact(state) {
     const { artifact } = state;
     if (artifact.active) refs.mapText.textContent = 'Artifact Detected';
+    refs.keycap.classList.toggle('is-artifact', !!artifact.active);
     refs.artifactLine.textContent = artifact.at
       ? `Last artifact started at ${timeOfDay(artifact.at)}.`
       : 'No artifact detected yet.';

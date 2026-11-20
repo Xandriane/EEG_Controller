@@ -21,8 +21,11 @@
 # ===========================================================================
 
 import asyncio
+import csv
 import json
+import os
 import re
+import sys
 import threading
 import time
 from collections import deque
@@ -32,6 +35,14 @@ import websockets
 from neurosdk.scanner import Scanner
 from neurosdk.cmn_types import SensorFamily, SensorCommand
 
+try:
+    # the Emotions library (pip package pyem-st-artifacts): attention and relaxation estimates
+    from em_st_artifacts.emotional_math import EmotionalMath
+    from em_st_artifacts.utils.lib_settings import MathLibSetting, ArtifactDetectSetting, MentalAndSpectralSetting
+    from em_st_artifacts.utils.support_classes import RawChannels
+except ImportError:  # the signal still streams without it, and there are no attention or relaxation values
+    EmotionalMath = None
+
 # === Settings (same values as Continuous-Testing.py where they overlap) ===
 BACKEND_URL = "ws://127.0.0.1:8001/ws/app"
 CHANNELS = ["O1", "O2", "T3", "T4"]   # the names the frontend shows, in the order it expects
@@ -40,17 +51,23 @@ CHANNELS = ["O1", "O2", "T3", "T4"]   # the names the frontend shows, in the ord
 # 3 back left. The SDK's own channel names don't match this headband's physical layout.
 SDK_CHANNEL_ORDER = ["O2", "T3", "T4", "O1"]
 TO_MICROVOLTS = 1e6     # SDK reports volts. Same as Continuous-Testing.py
+# Scale applied only to the input of the Emotions library (not the EEG chart or the games).
+# Chosen by testing on the live recording and the recordings in ML-pipeline/data; the library's artifact check
+# flags signal depending on its size, and this gain makes it accept the signal at this headset. See notes.
+LIBRARY_INPUT_GAIN = 3.0
 DISPLAY_BAND = (1.0, 40.0)  # same display filter as Continuous-Testing.py (removes drift and 60 Hz hum)
-# Peak-to-peak µV over the last half second that counts as an artifact. Continuous-Testing.py uses 150,
-# but on recorded sessions that fires during normal eyes-open rest several times a second. 800 µV is set
-# from those recordings (about 0.5 per minute with eyes closed, 4-5 per minute with eyes open). Tune on a live session.
-ARTIFACT_UV = 800
-ARTIFACT_MIN_GAP_SEC = 1.5   # fewest seconds between the start of two artifacts (stops one burst counting many times)
-ARTIFACT_HOLD_SEC = 0.5      # the artifact stays "on" until the signal has been clear this long
+# One artifact detector, shared by the dashboard and the games. Peak-to-peak µV over the last
+# ARTIFACT_WINDOW_SEC on any channel, counted as an artifact above ARTIFACT_UV.
+ARTIFACT_UV = 300
+ARTIFACT_WINDOW_SEC = 0.25     # peak-to-peak is checked over the last this many seconds
+ARTIFACT_REFRACTORY_SEC = 0.3  # after an artifact starts, another can't start for this long (one blink is one artifact)
+ARTIFACT_HOLD_SEC = 0.5        # the dashboard keeps showing "artifact" until the signal has been clear this long
 WINDOW_SEC = 4          # rolling window the band-pass runs over
 SEND_EVERY_SEC = 0.1    # how often sample batches go to the backend
 QUALITY_EVERY_SEC = 1.0 # how often electrode quality is sent
 RESIST_EVERY_SEC = 1.0  # how often electrode resistance (ohms) is sent in contact mode
+MENTAL_EVERY_SEC = 0.5  # how often attention and relaxation are sent (signal mode)
+CALIBRATION_SEC = 30    # length of the calibration: sit still, eyes open, think of nothing
 RECONNECT_SEC = 3       # wait before trying the backend again
 SCAN_SECONDS = 10       # same scan length as Continuous-Testing.py
 
@@ -69,6 +86,10 @@ history = deque()       # rolling window of raw µV samples, the band-pass runs 
 fs = 250                # replaced with the headband's real rate once connected
 mode = MODE_CONTACT     # what the headband is doing right now
 sensor = None           # the connected headband, set once in connect_headband()
+bipolar_pending = []    # new (left, right) bipolar pairs in volts for the Emotions library, not yet pushed
+battery_percent = None  # headband battery level from the SDK callback, None until it reports
+battery_sent = None     # the last battery level sent to the backend
+emotions = None         # the Emotions library for this signal session (only in signal mode)
 
 
 def log(text):
@@ -96,7 +117,46 @@ def by_channel_name(sdk_values):
     return dict(zip(SDK_CHANNEL_ORDER, sdk_values))
 
 
+def on_battery(_sensor, battery):
+    # the SDK calls this when the headband's battery level changes. Sent to the backend from the sender loop
+    global battery_percent
+    try:
+        battery_percent = max(0, min(100, int(battery)))
+    except (TypeError, ValueError):
+        pass
+
+
+# Optional raw recording, for testing the Emotions library offline: run with --record-raw.
+# Writes every raw sample (volts, before any filter) to data-collection/raw_recordings/, in the same
+# layout as the recordings in ML-pipeline/data, so a file can be replayed exactly.
+RECORD_RAW = "--record-raw" in sys.argv
+raw_file = None
+raw_writer = None
+raw_count = 0
+
+
+def open_raw_recording():
+    global raw_file, raw_writer, raw_count
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "raw_recordings")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"raw_{time.strftime('%Y%m%d_%H%M%S')}.csv")
+    raw_file = open(path, "w", newline="")
+    raw_writer = csv.writer(raw_file)
+    raw_writer.writerow(["time_s", "phase", "event", "pack", "marker"] + CHANNELS)
+    raw_count = 0
+    log(f"Raw recording started: {path}")
+
+
+def write_raw(volts_by_name):
+    global raw_count
+    raw_writer.writerow([f"{raw_count / fs:.3f}", "Live", "", raw_count, 0]
+                        + [repr(volts_by_name[name]) for name in CHANNELS])
+    raw_count += 1
+    raw_file.flush()
+
+
 def on_signal(_sensor, data):
+    global raw_count
     with lock:
         for s in data:
             raw = [float(v) * TO_MICROVOLTS for v in s.Samples]
@@ -106,6 +166,11 @@ def on_signal(_sensor, data):
             samples = [named[name] for name in CHANNELS]   # frontend order: O1, O2, T3, T4
             pending.append(samples)
             history.append(samples)
+            # the Emotions library takes bipolar pairs in volts: left = T3 - O1, right = T4 - O2
+            volts = by_channel_name([float(v) for v in s.Samples])
+            bipolar_pending.append((volts["T3"] - volts["O1"], volts["T4"] - volts["O2"]))
+            if RECORD_RAW and raw_writer is not None:
+                write_raw(volts)
 
 
 def resist_values(data):
@@ -169,9 +234,58 @@ def run_command(name, command):
     sensor.exec_command(command)
 
 
+def make_emotions():
+    """A fresh Emotions library for one signal session, set up as in the library's own sample."""
+    if EmotionalMath is None:
+        return None
+    library = EmotionalMath(
+        MathLibSetting(sampling_rate=fs, process_win_freq=25, fft_window=1000, n_first_sec_skipped=4,
+                       bipolar_mode=True, channels_number=4, channel_for_analysis=0),
+        # spect_art_by_totalp: judge spectral artifacts by total power. Set together with LIBRARY_INPUT_GAIN
+        ArtifactDetectSetting(hanning_win_spectrum=True, num_wins_for_quality_avg=125, spect_art_by_totalp=True),
+        MentalAndSpectralSetting())
+    library.set_calibration_length(CALIBRATION_SEC)
+    library.set_mental_estimation_mode(False)
+    library.set_skip_wins_after_artifact(10)
+    library.set_zero_spect_waves(True, 0, 1, 1, 1, 0)
+    library.set_spect_normalization_by_bands_width(True)
+    return library
+
+
+def feed_emotions(pairs):
+    """Pushes (left, right) bipolar pairs in volts into the Emotions library and processes them."""
+    emotions.push_bipolars([RawChannels(left * LIBRARY_INPUT_GAIN, right * LIBRARY_INPUT_GAIN) for left, right in pairs])
+    emotions.process_data_arr()
+
+
+def read_mental_state():
+    """The newest attention and relaxation estimates, with the calibration progress. None until the library has output."""
+    estimates = emotions.read_mental_data_arr()
+    if not estimates:
+        return None
+    latest = estimates[-1]
+    bands = None
+    shares = emotions.read_spectral_data_percents_arr()
+    if shares:
+        # each band's share of the total power. The library gives fractions that add up to 1, so scale to percent
+        last = shares[-1]
+        bands = {"delta": last.delta * 100, "theta": last.theta * 100, "alpha": last.alpha * 100,
+                 "beta": last.beta * 100, "gamma": last.gamma * 100}
+    return {
+        "attention": latest.inst_attention,          # instant, percent
+        "relaxation": latest.inst_relaxation,        # instant, percent
+        "attentionRel": latest.rel_attention,        # relative to the calibration, percent
+        "relaxationRel": latest.rel_relaxation,      # relative to the calibration, percent
+        "calibrated": emotions.calibration_finished(),
+        "calibrationPercent": emotions.get_calibration_percents(),
+        "artifact": emotions.is_both_sides_artifacted(),
+        "bands": bands,
+    }
+
+
 def switch_to_contact():
     """Stops the signal and starts the resistance measurement."""
-    global mode
+    global mode, emotions
     with sensor_lock:
         if mode == MODE_CONTACT:
             return
@@ -180,6 +294,8 @@ def switch_to_contact():
         with lock:
             pending.clear()
             history.clear()
+            bipolar_pending.clear()
+        emotions = None
         sensor.resistDataReceived = on_resist
         run_command("StartResist", SensorCommand.StartResist)
         mode = MODE_CONTACT
@@ -188,7 +304,7 @@ def switch_to_contact():
 
 def switch_to_signal():
     """Stops the resistance measurement and starts the signal."""
-    global mode
+    global mode, emotions
     with sensor_lock:
         if mode == MODE_SIGNAL:
             return
@@ -198,6 +314,8 @@ def switch_to_signal():
         with lock:
             pending.clear()
             history.clear()
+            bipolar_pending.clear()
+        emotions = make_emotions()
         sensor.signalDataReceived = on_signal
         run_command("StartSignal", SensorCommand.StartSignal)
         mode = MODE_SIGNAL
@@ -206,7 +324,7 @@ def switch_to_signal():
 
 def connect_headband():
     """Scans until the headband is found, connects, and starts the contact check. Returns the sensor."""
-    global fs, history, sensor, mode
+    global fs, history, sensor, mode, battery_percent, battery_sent
     scanner = Scanner([SensorFamily.LEBrainBit2])
     while True:
         log("Scanning for headband...")
@@ -222,6 +340,14 @@ def connect_headband():
     fs = freq_to_hz(sensor.sampling_frequency)
     history = deque(maxlen=WINDOW_SEC * fs)
     log(f"Connected to {sensor.name} at {fs} Hz.")
+
+    # battery level: the SDK calls on_battery when it changes. Read the current level once as well
+    battery_sent = None
+    sensor.batteryChanged = on_battery
+    try:
+        on_battery(sensor, sensor.batt_power)
+    except Exception as error:
+        log(f"Could not read the battery level: {error}")
 
     # the start mode is contact: resistance first, signal only after the user continues
     with sensor_lock:
@@ -240,11 +366,19 @@ async def send_samples_and_quality(ws):
     """In contact mode, sends resistance once a second. In signal mode, sends filtered samples and quality."""
     last_quality = 0.0
     last_resist = 0.0
-    artifact_active = False   # an artifact is currently on (sent to the backend as active: true)
-    artifact_started = 0.0    # when the last artifact started
+    last_mental = 0.0
+    artifact_active = False   # an artifact is on (active true sent, active false not yet)
+    artifact_looking = False  # the signal looked like an artifact on the last check
+    artifact_started = -99.0  # when the last artifact started
     artifact_last_seen = 0.0  # last time the signal looked like an artifact
+    global battery_sent
     while True:
         await asyncio.sleep(SEND_EVERY_SEC)
+
+        # the battery is sent in both modes, but only when the level changes
+        if battery_percent is not None and battery_percent != battery_sent:
+            battery_sent = battery_percent
+            await ws.send(json.dumps({"type": "battery", "payload": {"percent": battery_percent}}))
 
         if mode == MODE_CONTACT:
             now = time.monotonic()
@@ -270,18 +404,38 @@ async def send_samples_and_quality(ws):
             count = min(len(new), len(filtered))
             await ws.send(json.dumps({"type": "eeg_samples", "payload": filtered[-count:].tolist()}))
 
-        # artifact (blink, movement or jaw), the same rule as Continuous-Testing.py: peak-to-peak over the
-        # last half second above ARTIFACT_UV on any channel. One message when an artifact starts
-        recent = filtered[-fs // 2:]
+        # attention and relaxation (Emotions library), fed the bipolar pairs collected since the last pass
+        with lock:
+            pairs = bipolar_pending[:]
+            bipolar_pending.clear()
+        if emotions is not None:
+            try:
+                if pairs:
+                    feed_emotions(pairs)
+                now_mental = time.monotonic()
+                if now_mental - last_mental >= MENTAL_EVERY_SEC:
+                    last_mental = now_mental
+                    estimate = read_mental_state()
+                    if estimate is not None:
+                        await ws.send(json.dumps({"type": "mental_state", "payload": estimate}))
+            except Exception as error:
+                log(f"Emotions library error: {error}")
+
+        # One artifact detector for the dashboard and the games (blink, movement or jaw): peak-to-peak over the
+        # last ARTIFACT_WINDOW_SEC above ARTIFACT_UV on any channel. Each artifact start is sent once as
+        # active true, which is also the games' press. active false is sent once the signal has been clear
+        # for ARTIFACT_HOLD_SEC, which is when the dashboard's "artifact" state ends.
+        recent = filtered[-int(ARTIFACT_WINDOW_SEC * fs):]
         looks_like_artifact = bool((recent.max(axis=0) - recent.min(axis=0)).max() > ARTIFACT_UV)
         now = time.monotonic()
+        if looks_like_artifact and not artifact_looking and now - artifact_started >= ARTIFACT_REFRACTORY_SEC:
+            artifact_started = now
+            artifact_active = True
+            await ws.send(json.dumps({"type": "artifact_event", "payload": {"label": "artifact", "active": True}}))
+        artifact_looking = looks_like_artifact
+
         if looks_like_artifact:
             artifact_last_seen = now
-            if not artifact_active and now - artifact_started >= ARTIFACT_MIN_GAP_SEC:
-                # an artifact starts: tell the backend it's on
-                artifact_active = True
-                artifact_started = now
-                await ws.send(json.dumps({"type": "artifact_event", "payload": {"label": "artifact", "active": True}}))
         elif artifact_active and now - artifact_last_seen >= ARTIFACT_HOLD_SEC:
             # the signal has been clear long enough: the artifact is over
             artifact_active = False
@@ -299,11 +453,33 @@ async def send_samples_and_quality(ws):
 
 async def read_commands(ws):
     """The backend asks for a mode. Switch the headband, then tell the backend which mode it's in."""
+    global emotions
     async for text in ws:
         try:
             message = json.loads(text)
         except ValueError:
             continue
+        if message.get("command") == "start_calibration":
+            # calibration needs the signal, because it is measured from the signal
+            if mode != MODE_SIGNAL or emotions is None:
+                await ws.send(json.dumps({
+                    "type": "error",
+                    "payload": {"message": "Calibration needs the signal running. Continue to the dashboard first."},
+                }))
+            else:
+                # a fresh library each time, so the progress starts again from 0%
+                emotions = make_emotions()
+                emotions.start_calibration()
+                log(f"Calibration started ({CALIBRATION_SEC} s of clean signal): sit still, eyes open, and think of nothing.")
+            continue
+
+        if message.get("command") == "cancel_calibration":
+            # a fresh library that is not calibrating: the progress and any baseline are dropped
+            if emotions is not None:
+                emotions = make_emotions()
+                log("Calibration cancelled.")
+            continue
+
         target = COMMAND_TO_MODE.get(message.get("command"))
         if target is None:
             continue
@@ -342,6 +518,8 @@ async def run_session(_sensor):
 
 
 async def main():
+    if RECORD_RAW:
+        open_raw_recording()
     headband = await asyncio.to_thread(connect_headband)
     while True:
         try:

@@ -3,7 +3,7 @@
   'use strict';
 
   const { $, $$ } = BCI.ui;
-  const VIEWS = ['contact', 'dashboard', 'mapping', 'calibration'];
+  const VIEWS = ['contact', 'dashboard', 'mapping', 'calibration', 'games'];
 
   function currentView() {
     const name = location.hash.replace(/^#\/?/, '');
@@ -11,6 +11,11 @@
   }
 
   function showView() {
+    // Until "Continue to dashboard" has been pressed, every other screen sends the user back to the contact check
+    if (currentView() !== 'contact' && !BCI.store.state.flow.continued) {
+      location.hash = '#/contact';
+      return;
+    }
     const name = currentView();
     VIEWS.forEach((view) => {
       $(`#view-${view}`).hidden = view !== name;
@@ -25,6 +30,7 @@
     // The chart animates only while its screen is visible.
     BCI.dashboard.setActive(name === 'dashboard');
     if (name === 'mapping') BCI.mapping.onShow();
+    BCI.games.setActive(name === 'games');
     window.scrollTo(0, 0);
   }
 
@@ -41,6 +47,16 @@
     const controllerTone = state.controller.running ? 'ok' : calibrating ? 'info' : 'off';
     controller.className = `pill pill--${controllerTone}`;
     controller.textContent = controllerText;
+
+    // battery: shown only while the headset is connected and has reported a level
+    const battery = state.device.battery;
+    const known = state.device.status === 'connected' && typeof battery === 'number';
+    const indicator = $('[data-top-battery]');
+    const tone = !known ? 'off' : battery <= 20 ? 'danger' : battery <= 40 ? 'warn' : 'ok';
+    indicator.dataset.tone = tone;
+    indicator.title = known ? `Headset battery ${battery}%` : 'Headset battery not reported';
+    $('[data-battery-level]').style.width = known ? `${battery}%` : '0%';
+    $('[data-battery-text]').textContent = known ? `Battery ${battery}%` : 'Battery —';
   }
 
   // Labels describe the headband only when the backend is running and supplying its data.
@@ -92,6 +108,8 @@
     BCI.mapping.init();
     BCI.calibration.init();
     BCI.contact.init();
+    BCI.games.init();
+    BCI.mental.init();
 
     renderTheme();
     $('[data-action="toggle-theme"]').addEventListener('click', toggleTheme);
@@ -101,9 +119,12 @@
 
     window.addEventListener('hashchange', showView);
     if (!location.hash) history.replaceState(null, '', '#/contact');
-    showView();
-
-    BCI.hardware.detect().then(renderDataSource);
+    // Wait for the first status check before routing, so a reload while the signal is streaming
+    // isn't sent back to the contact check
+    BCI.hardware.detect().then(() => {
+      renderDataSource();
+      showView();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

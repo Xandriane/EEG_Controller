@@ -228,6 +228,51 @@ h2 {
   margin-left: auto;
 }
 
+/* Headset battery in the top bar, so it stays visible while scrolling (the top bar is sticky) */
+.battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.battery__icon {
+  position: relative;
+  width: 26px;
+  height: 12px;
+  padding: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+.battery__icon::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 3px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+}
+
+.battery__level {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 1px;
+  background: currentColor;
+  transition: width 0.4s ease;
+}
+
+.battery[data-tone="ok"] { color: var(--ok); }
+.battery[data-tone="warn"] { color: var(--warn); }
+.battery[data-tone="danger"] { color: var(--danger); }
+
 /* ---------- Layout ---------- */
 
 .app {
@@ -994,6 +1039,13 @@ h2 {
   color: var(--text);
   font-size: 28px;
   line-height: 1;
+}
+
+/* While an artifact is on, the keycap turns amber (the same colour Continuous-Testing.py uses for artifacts) */
+.keycap.is-artifact {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #0b1220;
 }
 
 .keycap.is-pressed {

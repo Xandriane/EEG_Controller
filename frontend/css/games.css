@@ -1,0 +1,55 @@
+/* Games page. Colour tokens come from styles.css. */
+
+.games-note {
+  margin: 16px 0 0;
+}
+
+.games-grid {
+  margin-top: 16px;
+  display: grid;
+  gap: 18px;
+  /* each box is 85% of its earlier size (660 px minimum width before, now 561 px) */
+  grid-template-columns: repeat(auto-fill, minmax(561px, 1fr));
+}
+
+.game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px;
+}
+
+/* Real thumbnails fill the 16:9 frame, cropping the image rather than stretching it */
+img.game-thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: none;
+  display: block;
+}
+
+.game-card h2 {
+  margin: 0;
+  font-size: 1.53rem;
+}
+
+.game-card .btn {
+  min-height: 48px;
+  font-size: 1.02rem;
+}
+
+/* Placeholder for the game's thumbnail image, 16:9 */
+.game-thumb {
+  aspect-ratio: 16 / 9;
+  border: 2px dashed var(--border-strong);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.game-card .btn {
+  margin-top: auto;
+}

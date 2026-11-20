@@ -7,6 +7,8 @@
   <title>EEG Controller</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/contact.css">
+  <link rel="stylesheet" href="css/games.css">
+  <link rel="stylesheet" href="css/mental.css">
   <script>
     // Apply the saved theme before the first paint to avoid a flash of dark content.
     try {
@@ -31,12 +33,17 @@
       <a class="tab" href="#/dashboard" data-nav="dashboard">Dashboard</a>
       <a class="tab" href="#/mapping" data-nav="mapping">Command Mapping</a>
       <a class="tab" href="#/calibration" data-nav="calibration">Calibration</a>
+      <a class="tab" href="#/games" data-nav="games">Games</a>
     </nav>
 
     <div class="topbar__status" aria-live="polite">
+      <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
       <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
       <span class="pill pill--off" data-top-controller>Controller stopped</span>
-      <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
+      <span class="battery" data-top-battery title="Headset battery">
+        <span class="battery__icon" aria-hidden="true"><span class="battery__level" data-battery-level></span></span>
+        <span data-battery-text>Battery —</span>
+      </span>
     </div>
   </header>
 
@@ -291,6 +298,39 @@
         </dl>
       </article>
 
+      <!-- Focus and relaxation (Emotions library) and the brain band shares, full width under the EEG signal -->
+      <article class="card mental-card">
+        <header class="card__head">
+          <h2>Focus and relaxation</h2>
+          <span class="pill pill--off" data-mental-pill>Off</span>
+        </header>
+        <div class="mental-layout">
+          <div class="mental-col">
+            <div class="mental-row">
+              <span class="mental-row__name">Attention</span>
+              <div class="bar"><div class="bar__fill" data-mental-attention-fill></div></div>
+              <span class="mental-row__value" data-mental-attention>—</span>
+            </div>
+            <div class="mental-row">
+              <span class="mental-row__name">Relaxation</span>
+              <div class="bar"><div class="bar__fill" data-mental-relaxation-fill></div></div>
+              <span class="mental-row__value" data-mental-relaxation>—</span>
+            </div>
+            <p class="small" data-mental-note>Start the signal to see attention and relaxation.</p>
+            <div class="btn-row">
+              <button class="btn btn--ghost" type="button" data-mental-calibrate disabled>Calibrate</button>
+              <button class="btn btn--ghost-danger" type="button" data-mental-cancel hidden>Cancel calibration</button>
+            </div>
+          </div>
+          <div class="mental-col">
+            <h3 class="mental-subhead">Band shares now</h3>
+            <ul class="band-list" data-band-list></ul>
+          </div>
+        </div>
+        <h3 class="mental-subhead">Band shares, last 60 seconds</h3>
+        <canvas class="band-chart" data-band-canvas role="img" aria-label="Brain band shares over the last 60 seconds"></canvas>
+      </article>
+
       <div class="grid grid--bottom">
         <!-- Controller operations -->
         <article class="card">
@@ -461,6 +501,49 @@
         <p class="fine muted">Calibration needs a classifier, which is not connected yet. No results are shown until it is.</p>
       </article>
     </section>
+    <!-- Games: each game opens in its own window on this computer. Artifacts act as the spacebar -->
+    <section class="view" id="view-games" aria-labelledby="games-title" hidden>
+      <div class="page-head">
+        <div>
+          <h1 id="games-title">Games</h1>
+          <p class="muted">While it runs, a blink counts as the spacebar.</p>
+        </div>
+      </div>
+
+      <p class="games-note small" data-games-note>Checking the backend…</p>
+
+      <div class="games-grid">
+        <article class="card game-card" data-game="wall_dodge">
+          <img class="game-thumb" src="images/wall_dodge.png" alt="Wall Dodge thumbnail">
+          <h2>Wall Dodge</h2>
+          <button class="btn btn--primary" type="button" data-game-play="wall_dodge" disabled>Play</button>
+        </article>
+
+        <article class="card game-card" data-game="flappy_bird">
+          <img class="game-thumb" src="images/flappy_bird.png" alt="Flappy Bird thumbnail">
+          <h2>Flappy Bird</h2>
+          <button class="btn btn--primary" type="button" data-game-play="flappy_bird" disabled>Play</button>
+        </article>
+
+        <article class="card game-card" data-game="racecar">
+          <div class="game-thumb" role="img" aria-label="Racecar thumbnail (placeholder)">Thumbnail</div>
+          <h2>Racecar</h2>
+          <button class="btn btn--primary" type="button" data-game-play="racecar" disabled>Play</button>
+        </article>
+
+        <article class="card game-card" data-game="relaxation_tree">
+          <div class="game-thumb" role="img" aria-label="Relaxation Tree thumbnail (placeholder)">Thumbnail</div>
+          <h2>Relaxation Tree</h2>
+          <button class="btn btn--primary" type="button" data-game-play="relaxation_tree" disabled>Coming soon</button>
+        </article>
+
+        <article class="card game-card" data-game="simon">
+          <div class="game-thumb" role="img" aria-label="Simon thumbnail (placeholder)">Thumbnail</div>
+          <h2>Simon</h2>
+          <button class="btn btn--primary" type="button" data-game-play="simon" disabled>Coming soon</button>
+        </article>
+      </div>
+    </section>
   </main>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -476,6 +559,8 @@
   <script src="js/mapping.js"></script>
   <script src="js/calibration.js"></script>
   <script src="js/contact.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/mental.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
