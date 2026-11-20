@@ -17,6 +17,19 @@ def clamp_level(value) -> float | None:
     return max(0.0, min(100.0, float(value)))
 
 
+# In practice, attention and relaxation rarely go much above this (in calibrated sessions, relative attention's 99th
+# percentile was about 73 and relative relaxation's about 52). Games see 100 at this level, so they can reach the top.
+GAME_LEVEL_PEAK = 70.0
+
+
+def game_level(value) -> float | None:
+    # a level for the games: the raw level scaled so GAME_LEVEL_PEAK is 100, and kept to 0-100
+    level = clamp_level(value)
+    if level is None:
+        return None
+    return min(100.0, level * 100.0 / GAME_LEVEL_PEAK)
+
+
 def is_number(value) -> bool:
     # True and False count as numbers in Python, so they're ruled out on purpose
     return isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -192,8 +205,8 @@ class EEGAppController:
             self.frontend_messages.build_mental_state_message(payload))
         # the games get the relative levels, clamped to 0-100, and only once the calibration is done
         calibrated = payload.get("calibrated") is True
-        attention = clamp_level(payload.get("attentionRel")) if calibrated else None
-        relaxation = clamp_level(payload.get("relaxationRel")) if calibrated else None
+        attention = game_level(payload.get("attentionRel")) if calibrated else None
+        relaxation = game_level(payload.get("relaxationRel")) if calibrated else None
         artifact = payload.get("artifact") is True
         await self.frontend_controller.send_to_all_games(
             self.frontend_messages.build_game_levels_message(calibrated, attention, relaxation, artifact))
