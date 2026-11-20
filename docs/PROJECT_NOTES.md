@@ -82,6 +82,8 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Racecar.** Attention sets the target speed (speed 12 at 0 attention, 3 at 100). The speed moves toward the target at a rate that depends on attention: quick slowdown at high attention, slow speed-up at low attention. The game waits for a blink to start, restarts on a blink after a crash (ignoring blinks for the first second), and holds speed while an artifact is on. Obstacles return from above after a random gap of 200–450 px.
 
+**Balloon Pop!** (`games/balloon_pop.py`). Attention blows the balloon up, and low attention lets it leak out slowly. Above 15% attention the balloon inflates, with the rate rising linearly from 0 at 15% to 25 size units per second at the cap. At 15% or below it deflates, and the rate rises linearly from 0 at 15% to 4 units per second at 0%. Max deflation is therefore about six times slower than max inflation. Inflation is capped at the peak of focus: attention above it inflates no faster than at the peak. The game levels already put a raw focus of 70 at 100 (`GAME_LEVEL_PEAK`), so the cap is `attention_cap = 100` on the game's scale. The raw focus of 70 is the peak, so the cap matches the peak of focus. It pops at size 100, and the game counts pops. It holds its size while an artifact is on. A blink starts the game and restarts it after a pop, with blinks ignored for the first second. The UP and DOWN arrow keys set attention at any time, for testing without the headset. While one is held, it overrides the headset reading.
+
 **Raw recording.** `--record-raw` writes the bridge's input (volts, before filtering) to a CSV in the same layout as the older recordings in `ML-pipeline/data/`, so a session can be replayed through the library exactly. The session recording in the app is not suitable for this: it stores the filtered microvolts shown on the chart, which the library never sees.
 
 ## 5. Calibration investigation (summary)
@@ -106,7 +108,7 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 ## 6. Known issues and limits
 
-- The games' headset path has been tested only through the message path (a game client receives levels). The racecar and Relaxation Tree have been checked headless, not with a live headset.
+- The games' headset path has been tested only through the message path (a game client receives levels). The racecar, Relaxation Tree and Balloon Pop! have been checked headless (Balloon Pop! only with a short start-up run), not with a live headset.
 - The battery scaling is unverified.
 - The root `README.md` is out of date. It still describes the prototype without a headset or calibration.
 - Simon is still marked not ready in `backend/controllers/games_controller.py`, so it can't be started from the Games page. Relaxation Tree is marked ready.
@@ -126,6 +128,10 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 | `MAX_GROWTH_PER_SEC` | `relaxation_tree.py` | 3.0 |
 | `minimum_speed` / `maximum_speed` | `racecar.py` | 3 / 12 |
 | `restart_guard_ms` | `racecar.py` | 1000 |
+| `dead_zone` | `balloon_pop.py` | 0.15 (attention at or below this deflates) |
+| `attention_cap` | `balloon_pop.py` | 100 on the game scale (raw focus 70); inflation doesn't increase above it |
+| `inflate_rate` / `leak_rate` | `balloon_pop.py` | 25 / 4 (max size units per second, inflate / deflate) |
+| `min_size` / `start_size` / `pop_size` | `balloon_pop.py` | 10 / 20 / 100 |
 
 ## 8. Open questions for the team
 

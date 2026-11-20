@@ -12,6 +12,7 @@ GAMES: dict[str, dict] = {
     "flappy_bird": {"title": "Flappy Bird", "script": "flappy_bird.py", "ready": True},
     "racecar": {"title": "Racecar", "script": "racecar.py", "ready": True},
     "relaxation_tree": {"title": "Relaxation Tree", "script": "relaxation_tree.py", "ready": True},
+    "balloon_pop": {"title": "Balloon Pop!", "script": "balloon_pop.py", "ready": True},
     "simon": {"title": "Simon", "script": "simon.py", "ready": False},
 }
 
