@@ -62,7 +62,7 @@
     settings: loadSettings(),
     device: {
       status: 'disconnected',                        // disconnected | connecting | connected
-      quality: CONFIG.channels.map(() => 0),         // 0-100 per channel (from the headband)
+      qualityLabels: CONFIG.channels.map(() => null), // per channel from the bridge: "good", "noisy" or "flat"; null = no reading
       resistance: null,                              // ohms per channel, e.g. { O1: 210000, O2: null, ... }; null = no reading
       mode: 'contact',                               // contact (electrode check, no signal) | signal (streaming)
       battery: null,                                 // headband battery in percent, null until reported

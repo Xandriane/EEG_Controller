@@ -16,11 +16,6 @@
   const DETECT_TIMEOUT_MS = 800;
   const MAX_QUEUED_SAMPLES = BCI.CONFIG.sampleRate * 10; // keep at most 10 s for the chart
 
-  // The backend sends each channel's quality label and, from the EEG app, its RMS
-  // signal size in µV. The dashboard works in 0-100 scores, so each channel is
-  // scored from its RMS. The label is used only when no RMS is sent.
-  const QUALITY_SCORE = { good: 90, noisy: 45, flat: 0 };
-
   const store = BCI.store;
   let available = false;
   let stream = null;
@@ -41,35 +36,18 @@
     };
   }
 
-  // Score for one channel from its RMS signal size in µV. Typical EEG (about 10-50 µV)
-  // scores 100. It falls to 0 below 0.5 µV (flat, no contact) and above 150 µV (too noisy).
-  // Between those, it is a straight line. This is an approximation, not a clinical measure.
-  function scoreFromRms(rms) {
-    if (rms < 0.5) return 0;
-    if (rms < 10) return Math.round((100 * (rms - 0.5)) / 9.5);
-    if (rms <= 50) return 100;
-    return Math.max(0, Math.round((100 * (150 - rms)) / 100));
-  }
-
-  function toScores(labels, rmsValues) {
-    return labels.map((label, i) => {
-      const rms = rmsValues ? rmsValues[i] : null;
-      return typeof rms === 'number' ? scoreFromRms(rms) : (QUALITY_SCORE[label] ?? 0);
-    });
-  }
-
   // Applies a status snapshot from the backend and logs status changes once.
   function applyStatus(snapshot) {
     const previous = store.state.device.status;
     const status = snapshot.status;
-    const quality = status === 'connected' && snapshot.quality.length
-      ? toScores(snapshot.quality, snapshot.rms)
-      : BCI.CONFIG.channels.map(() => 0);
+    const qualityLabels = status === 'connected' && snapshot.quality.length
+      ? snapshot.quality
+      : BCI.CONFIG.channels.map(() => null);
 
     const resistance = status === 'connected' && snapshot.resistance ? snapshot.resistance : null;
     const mode = snapshot.mode || 'contact';
     const battery = status === 'connected' && typeof snapshot.battery === 'number' ? snapshot.battery : null;
-    store.set('device', { status, quality, resistance, mode, battery });
+    store.set('device', { status, qualityLabels, resistance, mode, battery });
     // the signal was already streaming (for example after a page reload), so Continue was already pressed
     if (status === 'connected' && mode === 'signal') store.set('flow', { continued: true });
 
@@ -101,7 +79,7 @@
       applyStatus(payload);
     } else if (type === 'signal_quality') {
       if (store.state.device.status !== 'connected') return;
-      store.set('device', { quality: toScores(payload.quality, payload.rms) });
+      store.set('device', { qualityLabels: payload.quality });
     } else if (type === 'battery') {
       if (store.state.device.status !== 'connected') return;
       store.set('device', { battery: payload.percent });

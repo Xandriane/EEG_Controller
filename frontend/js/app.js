@@ -3,7 +3,7 @@
   'use strict';
 
   const { $, $$ } = BCI.ui;
-  const VIEWS = ['contact', 'dashboard', 'mapping', 'calibration', 'games'];
+  const VIEWS = ['contact', 'dashboard', 'games'];
 
   function currentView() {
     const name = location.hash.replace(/^#\/?/, '');
@@ -30,7 +30,6 @@
 
     // The chart animates only while its screen is visible.
     BCI.dashboard.setActive(name === 'dashboard');
-    if (name === 'mapping') BCI.mapping.onShow();
     BCI.games.setActive(name === 'games');
     window.scrollTo(0, 0);
   }
@@ -69,13 +68,6 @@
     if (signal) signal.textContent = 'Live 4-channel recording · 250 Hz · microvolts (µV)';
     const canvas = $('[data-eeg-canvas]');
     if (canvas) canvas.setAttribute('aria-label', 'Live EEG waveform for four channels');
-    const qualitySource = $('[data-quality-source]');
-    if (qualitySource) {
-      qualitySource.textContent = 'Live';
-      qualitySource.className = 'pill pill--ok';
-    }
-    const qualityFine = $('[data-quality-fine]');
-    if (qualityFine) qualityFine.textContent = 'Electrode contact reported by the headband.';
   }
 
   // Dark is the default. The choice is remembered in this browser only.
@@ -105,9 +97,6 @@
 
   function init() {
     BCI.dashboard.init();
-    BCI.signalQuality.init();
-    BCI.mapping.init();
-    BCI.calibration.init();
     BCI.contact.init();
     BCI.games.init();
     BCI.mental.init();

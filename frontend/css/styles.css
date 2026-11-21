@@ -604,7 +604,7 @@ h2 {
 
 .quality__row {
   display: grid;
-  grid-template-columns: 52px 1fr 44px 40px;
+  grid-template-columns: 52px 1fr 56px;
   align-items: center;
   gap: 10px;
   font-size: 13px;

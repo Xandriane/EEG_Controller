@@ -36,8 +36,6 @@
     <nav class="tabs" aria-label="Primary">
       <a class="tab" href="#/contact" data-nav="contact">Electrode Contact Quality</a>
       <a class="tab" href="#/dashboard" data-nav="dashboard">Dashboard</a>
-      <a class="tab" href="#/mapping" data-nav="mapping">Command Mapping</a>
-      <a class="tab" href="#/calibration" data-nav="calibration">Calibration</a>
       <a class="tab" href="#/games" data-nav="games">Games</a>
     </nav>
 
@@ -143,116 +141,29 @@
         </div>
       </div>
 
-      <!-- Setup Progress section added for guided workflow -->
-      <article class="card setup-card">
+
+      <!-- Headset: connection status, battery and the signal check for each channel -->
+      <article class="card headset-card">
         <header class="card__head">
-          <h2>Setup Progress</h2>
-          <span class="pill pill--off" data-setup-status>Not ready</span>
+          <h2>Headset</h2>
+          <span class="pill pill--off" data-device-pill>Disconnected</span>
         </header>
-
-        <ol class="setup-progress">
-          <li data-setup-connect>○ Connect headset</li>
-          <li data-setup-signal>○ Signal ready</li>
-          <li data-setup-calibrate>○ Calibrate headset</li>
-          <li data-setup-start>○ Start controller</li>
-        </ol>
+        <div class="device-status">
+          <span class="status-ring is-disconnected" data-device-ring aria-hidden="true"></span>
+          <div>
+            <p class="status-title" data-device-title>Disconnected</p>
+            <p class="muted small" data-device-text>Headset not connected. Start the EEG app to connect it.</p>
+            <p class="small" data-battery-line>Battery not reported</p>
+          </div>
+        </div>
+        <div class="quality">
+          <div class="quality__head">
+            <span>Channel signal</span>
+          </div>
+          <ul class="quality__list" data-quality-list></ul>
+        </div>
+        <p class="fine muted">Channel signal is the headband's amplitude check on each channel. Good: normal EEG size. Noisy: large swings, often a blink or movement. Flat: almost no signal. It is not electrode contact. Check contact on the Electrode Contact Quality page.</p>
       </article>
-<!-- End Setup Progress section -->
-
-      <div class="grid grid--3">
-        <!-- Device connection -->
-        <article class="card device-card">
-          <header class="card__head">
-            <h2>Device connection</h2>
-            <span class="pill pill--off" data-device-pill>Disconnected</span>
-          </header>
-          <div class="device-status">
-            <span class="status-ring is-disconnected" data-device-ring aria-hidden="true"></span>
-            <div>
-              <p class="status-title" data-device-title>Disconnected</p>
-              <p class="muted small" data-device-text>Headset not connected. Connect to begin streaming EEG.</p>
-            </div>
-          </div>
-          <div class="quality">
-            <div class="quality__head">
-              <span>Signal quality</span>
-              <strong data-quality-avg>—</strong>
-            </div>
-            <ul class="quality__list" data-quality-list></ul>
-          </div>
-          <button class="btn btn--primary btn--block" data-action="toggle-connection" data-connect-btn>Connect headset</button>
-        </article>
-
-        <!-- Signal quality indicator -->
-        <article class="card signal-card" data-signal-quality>
-          <header class="card__head">
-            <div class="sq-title">
-              <h2>Signal quality</h2>
-              <span class="tooltip" data-sq-tooltip>
-                <button class="tooltip__btn" type="button" aria-expanded="false" aria-describedby="signal-quality-tip" aria-label="How signal quality affects classification">?</button>
-                <span class="tooltip__bubble" id="signal-quality-tip" role="tooltip">
-                  Signal quality reflects how well the electrodes contact your scalp. Clean contact keeps the classifier's input close to what it was trained on. A noisy signal blurs the class boundaries, so confidence drops and predictions are more likely to be wrong.
-                </span>
-              </span>
-            </div>
-            <span class="pill pill--info" data-quality-source>No data</span>
-          </header>
-
-          <div class="sq-status">
-            <span class="sq-dot" data-sq-dot aria-hidden="true"></span>
-            <div class="sq-status__text">
-              <p class="sq-level" data-sq-level aria-live="polite">No signal</p>
-              <p class="muted small" data-sq-note>Connect the headset to measure electrode contact.</p>
-            </div>
-            <strong class="sq-score" data-sq-score>—</strong>
-          </div>
-
-          <div class="sq-strength" data-sq-strength role="img" aria-label="Signal strength: no signal"></div>
-
-          <div class="banner banner--danger" data-sq-warning role="status" hidden>
-            <strong>Poor signal.</strong>
-            <span>Predictions may be unreliable. Re-seat the headset and check electrode contact before trusting commands.</span>
-          </div>
-
-          <p class="fine muted" data-quality-fine>Electrode contact comes from the headband once it is connected.</p>
-        </article>
-
-        <!-- Classification -->
-        <article class="card class-card" data-class-card>
-          <header class="card__head">
-            <h2>Classification</h2>
-            <span class="muted small">Model output</span>
-          </header>
-          <div class="class-display">
-            <span class="class-icon" data-class-icon aria-hidden="true">·</span>
-            <div>
-              <p class="class-label" data-class-label aria-live="polite">No prediction</p>
-              <p class="muted small" data-class-hint>Start the controller to see predictions.</p>
-            </div>
-          </div>
-          <ul class="prob-list" data-prob-list aria-label="Class probabilities"></ul>
-        </article>
-
-        <!-- Confidence -->
-        <article class="card conf-card" data-conf-card>
-          <header class="card__head">
-            <h2>Prediction confidence</h2>
-            <span class="conf-level" data-confidence-level>Waiting</span>
-          </header>
-          <p class="conf-value" data-confidence>—</p>
-          <div class="meter" role="presentation">
-            <div class="meter__fill" data-conf-fill></div>
-            <span class="meter__threshold" data-threshold-marker title="Confidence threshold"></span>
-          </div>
-          <div class="meter__scale">
-            <span>0%</span>
-            <span>Threshold <strong data-threshold-text>70%</strong></span>
-            <span>100%</span>
-          </div>
-          <p class="small" data-confidence-note>No prediction yet.</p>
-          <p class="fine muted">Confidence comes from the classifier. No classifier is connected yet.</p>
-        </article>
-      </div>
 
       <!-- Live EEG -->
       <article class="card chart-card">
@@ -348,16 +259,7 @@
             <button class="btn btn--ghost" data-action="stop" disabled>Stop controller</button>
             <button class="btn btn--ghost-danger" data-action="discard" hidden>Discard session</button>
           </div>
-          <button class="btn btn--block" data-action="calibrate">Calibrate headset</button>
           <p class="small muted" data-controller-hint>Connect the headset to enable the controller.</p>
-          <div class="calibration-mini" data-calibration-block hidden>
-            <div class="quality__head">
-              <span data-calibration-label>Calibrating</span>
-            </div>
-            <div class="bar"><div class="bar__fill tone-info" data-calibration-fill></div></div>
-            <p class="small muted" data-calibration-prompt></p>
-            <a class="link" href="#/calibration">View calibration details</a>
-          </div>
         </article>
 
         <!-- Active command -->
@@ -389,123 +291,6 @@
       </div>
     </section>
 
-    <!-- Screen 2: Command mapping -->
-    <section class="view" id="view-mapping" aria-labelledby="mapping-title" hidden>
-      <div class="page-head">
-        <div>
-          <h1 id="mapping-title">Command Mapping</h1>
-          <p class="muted">Choose which digital command each EEG classification triggers. Changes reach the dashboard when you save.</p>
-        </div>
-        <div class="page-actions">
-          <span class="dirty" data-dirty>All changes saved</span>
-          <button class="btn btn--ghost" data-action="discard" disabled>Discard</button>
-          <button class="btn btn--ghost" data-action="reset">Reset to defaults</button>
-          <button class="btn btn--primary" data-action="save" disabled>Save changes</button>
-        </div>
-      </div>
-
-      <div class="banner banner--warn" data-conflict-banner role="status" hidden>
-        <strong>Shared command.</strong>
-        <span data-conflict-text></span>
-        Both classes will send the same key, which can cause unintended actions.
-      </div>
-
-      <div class="grid grid--2">
-        <article class="card">
-          <header class="card__head">
-            <h2>Confidence threshold</h2>
-            <output class="threshold-value" data-threshold-out>70%</output>
-          </header>
-          <label class="range-label" for="threshold-input">Minimum confidence to trigger a command</label>
-          <input class="range" id="threshold-input" type="range" data-threshold>
-          <div class="zone-bar" aria-hidden="true">
-            <div class="zone-bar__low" data-threshold-low></div>
-            <div class="zone-bar__ok"></div>
-          </div>
-          <div class="zone-labels small muted">
-            <span>Suppressed</span>
-            <span>Can trigger a command</span>
-          </div>
-          <p class="small" data-threshold-note></p>
-        </article>
-
-        <article class="card">
-          <header class="card__head">
-            <h2>How mappings work</h2>
-          </header>
-          <ol class="howto">
-            <li><strong>The model classifies</strong> each short window of EEG into one class.</li>
-            <li><strong>The threshold gates it.</strong> Predictions below the threshold never trigger a command.</li>
-            <li><strong>The mapping decides.</strong> The class's command runs only if the mapping is enabled and not No Action.</li>
-          </ol>
-        </article>
-      </div>
-
-      <div class="map-grid" data-mapping-list></div>
-    </section>
-
-    <!-- Screen 3: Calibration -->
-    <section class="view" id="view-calibration" aria-labelledby="calibration-title" hidden>
-      <div class="page-head">
-        <div>
-          <h1 id="calibration-title">Calibration</h1>
-          <p class="muted">Record a short baseline for each mental state before using the controller.</p>
-        </div>
-      </div>
-
-      <div class="grid grid--2">
-        <article class="card">
-          <header class="card__head">
-            <h2>Headset</h2>
-            <span class="pill pill--off" data-cal-device-pill>Disconnected</span>
-          </header>
-          <p data-cal-device-text>Headset not connected. Connect it from the dashboard before calibrating.</p>
-          <ul class="checklist small">
-            <li>Wear the headset snugly with all four electrodes touching the skin.</li>
-            <li>Sit still and relax your jaw and eyes during each step.</li>
-            <li>Follow the on-screen prompt for each class.</li>
-          </ul>
-          <div class="btn-row">
-            <button class="btn btn--primary" data-action="calibrate">Start calibration</button>
-            <button class="btn btn--ghost" data-action="cancel" disabled>Cancel</button>
-          </div>
-        </article>
-
-        <article class="card">
-          <header class="card__head">
-            <h2>Current step</h2>
-          </header>
-          <p class="step-label" data-cal-step-label>Not started</p>
-          <p class="prompt" data-cal-prompt aria-live="polite"></p>
-          <div class="bar bar--lg"><div class="bar__fill tone-info" data-cal-fill></div></div>
-          <p class="small muted" data-cal-remaining></p>
-        </article>
-      </div>
-
-      <article class="card">
-        <header class="card__head">
-          <h2>Steps</h2>
-        </header>
-        <ol class="steps" data-cal-steps></ol>
-      </article>
-
-      <article class="card" data-cal-results hidden>
-        <header class="card__head">
-          <h2>Results</h2>
-          <span class="pill pill--info">Not available</span>
-        </header>
-        <table class="table">
-          <thead>
-            <tr><th scope="col">Class</th><th scope="col">Accuracy</th><th scope="col" class="num">Score</th></tr>
-          </thead>
-          <tbody data-cal-results-body></tbody>
-          <tfoot>
-            <tr><th scope="row">Average</th><td></td><td class="num" data-cal-mean>—</td></tr>
-          </tfoot>
-        </table>
-        <p class="fine muted">Calibration needs a classifier, which is not connected yet. No results are shown until it is.</p>
-      </article>
-    </section>
     <!-- Games: each game opens in its own window on this computer. Artifacts act as the spacebar -->
     <section class="view" id="view-games" aria-labelledby="games-title" hidden>
       <div class="page-head">
@@ -565,10 +350,7 @@
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/chart.js"></script>
-  <script src="js/signalQuality.js"></script>
   <script src="js/dashboard.js"></script>
-  <script src="js/mapping.js"></script>
-  <script src="js/calibration.js"></script>
   <script src="js/contact.js"></script>
   <script src="js/games.js"></script>
   <script src="js/mental.js"></script>
