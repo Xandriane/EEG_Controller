@@ -33,83 +33,6 @@
     el.classList.add(className);
   };
 
-  // What each channel label from the bridge means (channel_quality in data-collection/eeg_app_bridge.py).
-  // tone is the bar colour class.
-  const CHANNEL_LABEL = {
-    good: { text: 'Good', tone: 'good' },
-    noisy: { text: 'Noisy', tone: 'fair' },
-    flat: { text: 'Flat', tone: 'poor' },
-  };
-
-  function buildLists(root) {
-    refs.qualityList = $('[data-quality-list]', root);
-    refs.qualityList.innerHTML = CONFIG.channels
-      .map((name, i) => `
-        <li class="quality__row">
-          <span class="quality__name">${esc(name)}</span>
-          <div class="bar"><div class="bar__fill" data-q-fill="${i}"></div></div>
-          <span class="quality__label" data-q-label="${i}">—</span>
-        </li>`)
-      .join('');
-    refs.qualityFills = $$('[data-q-fill]', root);
-    refs.qualityLabels = $$('[data-q-label]', root);
-
-  }
-
-  function renderDevice(state) {
-    const { status, qualityLabels } = state.device;
-    const connected = status === 'connected';
-
-    const pillText = { disconnected: 'Disconnected', connecting: 'Connecting', connected: 'Connected' }[status];
-    const pillTone = { disconnected: 'off', connecting: 'warn', connected: 'ok' }[status];
-    refs.devicePill.textContent = pillText;
-    refs.devicePill.className = `pill pill--${pillTone}`;
-
-    refs.deviceRing.className = `status-ring is-${status}`;
-    refs.deviceTitle.textContent = pillText;
-    refs.deviceText.textContent = {
-      disconnected: 'Headset not connected. Start the EEG app to connect it.',
-      connecting: 'Pairing with the headset and checking electrode contact…',
-      connected: `${CONFIG.channels.length}-channel headset streaming at ${CONFIG.sampleRate} Hz.`,
-    }[status];
-
-    const battery = state.device.battery;
-    refs.batteryLine.textContent = connected && typeof battery === 'number' ? `Battery ${battery}%` : 'Battery not reported';
-
-    CONFIG.channels.forEach((_, i) => {
-      const label = connected ? qualityLabels[i] : null;
-      const shown = CHANNEL_LABEL[label] || { text: '—', tone: 'none' };
-      refs.qualityFills[i].style.width = label ? '100%' : '0%';
-      refs.qualityFills[i].className = `bar__fill tone-${shown.tone}`;
-      refs.qualityLabels[i].textContent = shown.text;
-    });
-
-  }
-
-  function controllerHint(state) {
-    const { device, controller } = state;
-    if (device.status === 'connecting') return 'Waiting for the headset to connect…';
-    if (device.status !== 'connected') return 'Connect the headset to enable the controller.';
-    if (controller.awaitingDiscard) return 'Discard the stopped session to start a new one.';
-    if (controller.running) return 'Controller running. Stop it to end the session.';
-    return 'Ready to start.';
-  }
-
-  function renderController(state) {
-    const { device, controller } = state;
-    const connected = device.status === 'connected';
-
-    const pillText = controller.running ? 'Running' : 'Stopped';
-    const pillTone = controller.running ? 'ok' : 'off';
-    refs.controllerPill.textContent = pillText;
-    refs.controllerPill.className = `pill pill--${pillTone}`;
-
-    refs.startBtn.disabled = controller.running || !connected || controller.awaitingDiscard;
-    refs.stopBtn.disabled = !controller.running;
-    refs.discardBtn.hidden = !controller.awaitingDiscard;
-    refs.controllerHint.textContent = controllerHint(state);
-  }
-
   function renderPrediction(state) {
     const p = state.prediction;
     const { controller, settings } = state;
@@ -186,8 +109,6 @@
   }
 
   function render(state) {
-    renderDevice(state);
-    renderController(state);
     renderPrediction(state);
     renderArtifact(state);
     renderChartStatus(state);
@@ -199,15 +120,6 @@
     if (!button || button.disabled) return;
 
     switch (button.dataset.action) {
-      case 'start':
-        engine.start();
-        break;
-      case 'stop':
-        engine.stop();
-        break;
-      case 'discard':
-        engine.discard();
-        break;
       case 'toggle-pause':
         paused = !paused;
         chart.setPaused(paused);
@@ -225,11 +137,6 @@
     const root = $('#view-dashboard');
     if (!root) return;
 
-    refs.devicePill = $('[data-device-pill]', root);
-    refs.deviceRing = $('[data-device-ring]', root);
-    refs.deviceTitle = $('[data-device-title]', root);
-    refs.deviceText = $('[data-device-text]', root);
-    buildLists(root);
 
     refs.chartStatus = $('[data-chart-status]', root);
     refs.pauseBtn = $('[data-action="toggle-pause"]', root);
@@ -237,12 +144,6 @@
     // EEG channel visibility controls
     refs.channelToggles = $$('[data-channel-toggle]', root);
 
-    refs.controllerPill = $('[data-controller-pill]', root);
-    refs.startBtn = $('[data-action="start"]', root);
-    refs.stopBtn = $('[data-action="stop"]', root);
-    refs.discardBtn = $('[data-action="discard"]', root);
-    refs.controllerHint = $('[data-controller-hint]', root);
-    refs.batteryLine = $('[data-battery-line]', root);
 
     refs.mapText = $('[data-map-text]', root);
     refs.keycap = $('[data-keycap]', root);

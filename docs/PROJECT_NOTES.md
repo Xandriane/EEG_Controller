@@ -65,9 +65,13 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Contact check.** Resistance is measured first, and the signal only starts after the person presses Continue. The electrode labels follow the SDK's order, `SDK_CHANNEL_ORDER = ["O2", "T3", "T4", "O1"]`, found by touch testing. Resistance under about 500 kΩ shows good, under 1 MΩ fair, and above that poor.
 
-**Headset card and channel signal.** The dashboard's headset card shows the connection status, the battery and each channel's signal check. The labels come from the bridge's `channel_quality`: *good* is normal EEG size, *noisy* means peak-to-peak over 300 µV or RMS over 50 µV (often a blink or movement), and *flat* means RMS under 0.5 µV. This is an amplitude check on the live stream. It is not electrode contact. Electrode contact is the resistance measured on the Electrode Contact Quality page, and that is only measured in contact mode.
+**Channel signal labels.** The bridge still labels each channel good, noisy or flat, but the dashboard no longer shows them. Noisy follows the artifact threshold, so the label turned amber whenever the artifact detector fired. That made it a poor signal-quality indicator. Electrode contact is the resistance measured on the Electrode Contact Quality page, which is only measured in contact mode. The battery is shown in the header.
 
-**Dashboard layout.** The Setup Progress checklist, the Classification and Prediction confidence cards, the Command Mapping and Calibration pages and the dashboard's Calibrate button were removed. None of them could work without a classifier, and the focus calibration on the Focus card covers calibration. The Connect button on the headset card was also removed, because the EEG app connects the headset on its own.
+**Dashboard layout.** The dashboard has the live EEG chart with the channel signal strip, the focus card, and a bottom row with Active command and Activity log. These were removed: the headset card (its battery is in the header), the Controller card, the header's Controller pill, the Setup Progress checklist, the Classification and Prediction confidence cards, the Command Mapping and Calibration pages and the dashboard's Calibrate button. The classifier pieces could not work without a classifier, and the focus calibration on the Focus card covers calibration. The EEG app connects the headset on its own, so there is no Connect button.
+
+**Recording.** The header has a Start recording button to the left of Light mode. It needs a connected headset. Stop recording ends the session and opens a dialog: Keep saves it, and Discard throws it away. Closing the dialog leaves the recording pending, and the button then reads Review recording. A saved recording is a CSV file in `data-collection/raw_recordings/` named `session_<time>.csv`, with columns `time_s,O1,O2,T3,T4`. The values are the filtered microvolts the chart shows, at 250 Hz, with time taken from the sample count. It does not include artifact flags, focus values or raw unfiltered samples. This is a different layout from the `--record-raw` files, which hold volts before filtering.
+
+**Disconnect.** The bridge watches for the headband going silent. In signal mode, 3 s without samples counts as lost (for example, a battery removed or the headband out of range). The bridge then closes its backend connection, which makes the backend report the headset as disconnected. It then scans for the headband again. The dashboard shows a dialog asking the user to reconnect, and its button goes to the Electrode Contact Quality page. The header's headset pill is red while the headset is disconnected. The watchdog does not cover contact mode yet, and it hasn't been tested on the headset.
 
 **Artifact detector (for dashboard and games).** One detector, used by both. It looks at peak-to-peak amplitude over 0.25 s on the band-passed (1–40 Hz) signal. A window above 300 µV counts as an artifact. A new artifact is sent once, with a 0.3 s refractory period, and the artifact is held as active for 0.5 s after the signal clears. The 300 µV threshold was chosen by the user from testing. Earlier, a separate press detector was rejected in favour of this one.
 
@@ -119,6 +123,8 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 - The games' headset path has been tested only through the message path (a game client receives levels). The racecar, Relaxation Tree and Balloon Pop! have been checked headless (Balloon Pop! only with a short start-up run), not with a live headset.
 - The channel signal labels are amplitude checks, not electrode contact (see section 4).
 - No classifier is connected. `engine.js` (`applyPrediction`, `calibrate`, `connect`, `disconnect`) and the saved mappings in `store.js` are no longer used by any screen. Remove them, or wire them up when a classifier exists.
+- Recordings contain only the filtered signal the chart shows. They have no artifact flags, focus values or raw samples, and the time column comes from the sample count.
+- Headband loss is detected only in signal mode, from the 3 s silence rule. It is tested with a simulated stream, not on the headset. The SDK's `sensorStateChanged` callback is not used.
 - The battery scaling is unverified.
 - The root `README.md` is out of date. It still describes the prototype without a headset or calibration.
 - Simon is still marked not ready in `backend/controllers/games_controller.py`, so it can't be started from the Games page. Relaxation Tree is marked ready.
@@ -138,6 +144,7 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 | `MAX_GROWTH_PER_SEC` | `relaxation_tree.py` | 3.0 |
 | `minimum_speed` / `maximum_speed` | `racecar.py` | 3 / 12 |
 | `restart_guard_ms` | `racecar.py` | 1000 |
+| Recording folder | `backend/controllers/session_controller.py` (`RECORDINGS_DIR`) | `data-collection/raw_recordings/` |
 | `flat` / `noisy` thresholds | bridge `channel_quality` | flat below 0.5 µV RMS; noisy above 300 µV peak-to-peak or 50 µV RMS |
 | `dead_zone` | `balloon_pop.py` | 0.15 (attention at or below this deflates) |
 | `attention_cap` | `balloon_pop.py` | 100 on the game scale (raw focus 70); inflation doesn't increase above it |

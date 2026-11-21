@@ -75,6 +75,11 @@ async def discard_session():
     return await session_controller.discard_session()
 
 
+@app.post("/session/save")
+async def save_session():
+    return await session_controller.save_session()
+
+
 async def request_headset_mode(mode: str, command: str) -> dict:
     # the EEG app does the switch and reports back with a headset_mode message
     if not eeg_app_controller.is_connected():

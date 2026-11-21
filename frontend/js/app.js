@@ -37,16 +37,26 @@
   function renderHeader(state) {
     const device = $('[data-top-device]');
     const deviceText = { disconnected: 'Headset disconnected', connecting: 'Connecting…', connected: 'Headset connected' }[state.device.status];
-    const deviceTone = { disconnected: 'off', connecting: 'warn', connected: 'ok' }[state.device.status];
+    const deviceTone = { disconnected: 'danger', connecting: 'warn', connected: 'ok' }[state.device.status];
     device.className = `pill pill--${deviceTone}`;
     device.querySelector('span:last-child').textContent = deviceText;
 
-    const controller = $('[data-top-controller]');
-    const calibrating = state.calibration.status === 'running';
-    const controllerText = state.controller.running ? 'Controller running' : calibrating ? 'Calibrating' : 'Controller stopped';
-    const controllerTone = state.controller.running ? 'ok' : calibrating ? 'info' : 'off';
-    controller.className = `pill pill--${controllerTone}`;
-    controller.textContent = controllerText;
+    // Record button: start a recording, stop it, then keep or discard it
+    const record = $('[data-record-btn]');
+    const { controller } = state;
+    if (controller.awaitingDiscard) {
+      record.textContent = 'Review recording';
+      record.className = 'btn btn--ghost';
+      record.disabled = false;
+    } else if (controller.running) {
+      record.textContent = 'Stop recording';
+      record.className = 'btn btn--ghost-danger';
+      record.disabled = false;
+    } else {
+      record.textContent = 'Start recording';
+      record.className = 'btn btn--ghost';
+      record.disabled = state.device.status !== 'connected';
+    }
 
     // battery: shown only while the headset is connected and has reported a level
     const battery = state.device.battery;
@@ -95,6 +105,38 @@
     window.dispatchEvent(new Event('themechange'));
   }
 
+  // A stopped recording asks once whether to keep it. Closing that dialog leaves the recording for the Review button.
+  let askedAboutRecording = false;
+
+  function watchRecording(state) {
+    const awaiting = state.controller.awaitingDiscard;
+    if (awaiting && !askedAboutRecording) askKeepOrDiscard();
+    askedAboutRecording = awaiting;
+  }
+
+  function askKeepOrDiscard() {
+    askedAboutRecording = true;
+    return BCI.ui.choose({
+      title: 'Keep this recording?',
+      message: 'The recording has stopped. Keep it to save the signal to a CSV file, or discard it.',
+      actions: [
+        { label: 'Discard', value: 'discard', tone: 'danger' },
+        { label: 'Keep', value: 'keep' },
+      ],
+    }).then((choice) => {
+      if (choice === 'keep') return BCI.hardware.saveSession();
+      if (choice === 'discard') return BCI.hardware.discardSession();
+      return null;
+    });
+  }
+
+  function onRecordClick() {
+    const { controller } = BCI.store.state;
+    if (controller.awaitingDiscard) askKeepOrDiscard();
+    else if (controller.running) BCI.engine.stop();
+    else BCI.engine.start();
+  }
+
   function init() {
     BCI.dashboard.init();
     BCI.contact.init();
@@ -102,10 +144,12 @@
     BCI.mental.init();
 
     if (BCI.DEV_MODE) $('[data-dev-banner]').hidden = false;
+    $('[data-record-btn]').addEventListener('click', onRecordClick);
     renderTheme();
     $('[data-action="toggle-theme"]').addEventListener('click', toggleTheme);
 
     BCI.store.subscribe(renderHeader);
+    BCI.store.subscribe(watchRecording);
     renderHeader(BCI.store.state);
 
     window.addEventListener('hashchange', showView);

@@ -22,7 +22,6 @@
 
   const store = BCI.store;
 
-  const NO_CLASSIFIER = 'No classifier is connected yet, so there are no predictions or commands.';
 
   const pct = (value) => `${Math.round(value * 100)}%`;
   let predictionSeq = 0;
@@ -62,7 +61,7 @@
     }
 
     store.set('controller', { running: true, startedAt: Date.now() });
-    store.log('system', `Controller started. ${NO_CLASSIFIER}`);
+    store.log('system', 'Recording started.');
     // If the backend refuses (for example the EEG app is not running), go back to stopped.
     BCI.hardware.startRecording().then((started) => {
       if (!started && store.state.controller.running) stopController('the backend could not start a session', false);
@@ -86,8 +85,8 @@
     store.log(
       'system',
       reason
-        ? `Controller stopped: ${reason}. Commands will not execute.`
-        : 'Controller stopped. Predictions paused and commands will not execute.'
+        ? `Recording stopped: ${reason}.`
+        : 'Recording stopped.'
     );
     if (tellBackend) BCI.hardware.stopRecording();
   }

@@ -69,7 +69,12 @@ RESIST_EVERY_SEC = 1.0  # how often electrode resistance (ohms) is sent in conta
 MENTAL_EVERY_SEC = 0.5  # how often attention and relaxation are sent (signal mode)
 CALIBRATION_SEC = 30    # length of the calibration: sit still, eyes open, think of nothing
 RECONNECT_SEC = 3       # wait before trying the backend again
+HEADBAND_SILENT_SEC = 3 # in signal mode, this long without samples means the headband has gone (battery out, out of range)
 SCAN_SECONDS = 10       # same scan length as Continuous-Testing.py
+
+class HeadbandLost(Exception):
+    """Raised when the headband stops sending samples. The bridge then drops the backend connection and scans again."""
+
 
 MODE_CONTACT = "contact"
 MODE_SIGNAL = "signal"
@@ -90,6 +95,7 @@ bipolar_pending = []    # new (left, right) bipolar pairs in volts for the Emoti
 battery_percent = None  # headband battery level from the SDK callback, None until it reports
 battery_sent = None     # the last battery level sent to the backend
 emotions = None         # the Emotions library for this signal session (only in signal mode)
+last_sample_at = 0.0   # when the last signal sample arrived (monotonic seconds), to notice a lost headband
 
 
 def log(text):
@@ -156,7 +162,8 @@ def write_raw(volts_by_name):
 
 
 def on_signal(_sensor, data):
-    global raw_count
+    global raw_count, last_sample_at
+    last_sample_at = time.monotonic()
     with lock:
         for s in data:
             raw = [float(v) * TO_MICROVOLTS for v in s.Samples]
@@ -304,7 +311,7 @@ def switch_to_contact():
 
 def switch_to_signal():
     """Stops the resistance measurement and starts the signal."""
-    global mode, emotions
+    global mode, emotions, last_sample_at
     with sensor_lock:
         if mode == MODE_SIGNAL:
             return
@@ -316,6 +323,7 @@ def switch_to_signal():
             history.clear()
             bipolar_pending.clear()
         emotions = make_emotions()
+        last_sample_at = time.monotonic()   # start the silence timer from now, not from the last session
         sensor.signalDataReceived = on_signal
         run_command("StartSignal", SensorCommand.StartSignal)
         mode = MODE_SIGNAL
@@ -374,6 +382,10 @@ async def send_samples_and_quality(ws):
     global battery_sent
     while True:
         await asyncio.sleep(SEND_EVERY_SEC)
+
+        # in signal mode the samples arrive continuously, so a long silence means the headband has gone
+        if mode == MODE_SIGNAL and time.monotonic() - last_sample_at > HEADBAND_SILENT_SEC:
+            raise HeadbandLost(f"no samples for {HEADBAND_SILENT_SEC} s")
 
         # the battery is sent in both modes, but only when the level changes
         if battery_percent is not None and battery_percent != battery_sent:
@@ -524,6 +536,17 @@ async def main():
     while True:
         try:
             await run_session(headband)
+        except HeadbandLost as error:
+            log(f"Headband lost ({error}). Turn it on and keep it nearby. Scanning again.")
+            # the backend connection has closed, so the dashboard shows the headset as disconnected.
+            # Detach the old headband's callbacks so it can't feed stale samples, then scan for it again.
+            try:
+                headband.signalDataReceived = None
+                headband.resistDataReceived = None
+            except Exception:
+                pass
+            headband = await asyncio.to_thread(connect_headband)
+            continue
         except websockets.exceptions.ConnectionClosed:
             log("Lost the backend connection. Reconnecting.")
         except (OSError, websockets.exceptions.WebSocketException) as error:

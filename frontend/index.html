@@ -40,9 +40,9 @@
     </nav>
 
     <div class="topbar__status" aria-live="polite">
+      <button class="btn btn--ghost" type="button" data-record-btn disabled>Start recording</button>
       <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
       <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
-      <span class="pill pill--off" data-top-controller>Controller stopped</span>
       <span class="battery" data-top-battery title="Headset battery">
         <span class="battery__icon" aria-hidden="true"><span class="battery__level" data-battery-level></span></span>
         <span data-battery-text>Battery —</span>
@@ -137,39 +137,16 @@
       <div class="page-head">
         <div>
           <h1 id="dashboard-title">Controller Dashboard</h1>
-          <p class="muted">Monitor the headset, watch what the classifier predicts, and see which command it triggers.</p>
+          <p class="muted">Monitor the headset and see when an artifact command is triggered.</p>
         </div>
       </div>
 
-
-      <!-- Headset: connection status, battery and the signal check for each channel -->
-      <article class="card headset-card">
-        <header class="card__head">
-          <h2>Headset</h2>
-          <span class="pill pill--off" data-device-pill>Disconnected</span>
-        </header>
-        <div class="device-status">
-          <span class="status-ring is-disconnected" data-device-ring aria-hidden="true"></span>
-          <div>
-            <p class="status-title" data-device-title>Disconnected</p>
-            <p class="muted small" data-device-text>Headset not connected. Start the EEG app to connect it.</p>
-            <p class="small" data-battery-line>Battery not reported</p>
-          </div>
-        </div>
-        <div class="quality">
-          <div class="quality__head">
-            <span>Channel signal</span>
-          </div>
-          <ul class="quality__list" data-quality-list></ul>
-        </div>
-        <p class="fine muted">Channel signal is the headband's amplitude check on each channel. Good: normal EEG size. Noisy: large swings, often a blink or movement. Flat: almost no signal. It is not electrode contact. Check contact on the Electrode Contact Quality page.</p>
-      </article>
 
       <!-- Live EEG -->
       <article class="card chart-card">
         <header class="card__head">
           <div>
-            <h2>Live EEG signal</h2>
+            <h2>Live EEG Signal</h2>
             <p class="muted small" data-signal-source>4-channel headband recording · 250 Hz · microvolts (µV)</p>
           </div>
           <div class="chart-controls">
@@ -217,7 +194,7 @@
       <!-- Focus and relaxation (Emotions library) and the brain band shares, full width under the EEG signal -->
       <article class="card mental-card">
         <header class="card__head">
-          <h2>Focus and relaxation</h2>
+          <h2>Focus and Relaxation</h2>
           <span class="pill pill--off" data-mental-pill>Off</span>
         </header>
         <div class="mental-layout">
@@ -248,24 +225,10 @@
       </article>
 
       <div class="grid grid--bottom">
-        <!-- Controller operations -->
-        <article class="card">
-          <header class="card__head">
-            <h2>Controller</h2>
-            <span class="pill pill--off" data-controller-pill>Stopped</span>
-          </header>
-          <div class="btn-row">
-            <button class="btn btn--success" data-action="start">Start controller</button>
-            <button class="btn btn--ghost" data-action="stop" disabled>Stop controller</button>
-            <button class="btn btn--ghost-danger" data-action="discard" hidden>Discard session</button>
-          </div>
-          <p class="small muted" data-controller-hint>Connect the headset to enable the controller.</p>
-        </article>
-
         <!-- Active command -->
         <article class="card">
           <header class="card__head">
-            <h2>Active command</h2>
+            <h2>Active Command</h2>
             <span class="pill pill--off" data-outcome>Idle</span>
           </header>
           <div class="command-display">
@@ -283,7 +246,7 @@
         <!-- Activity log -->
         <article class="card log-card">
           <header class="card__head">
-            <h2>Activity log</h2>
+            <h2>Activity Log</h2>
             <button class="btn btn--ghost btn--small" data-action="clear-log">Clear</button>
           </header>
           <ol class="log" data-log aria-live="polite" aria-label="Recent predictions and commands"></ol>

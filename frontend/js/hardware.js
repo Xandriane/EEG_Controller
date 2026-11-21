@@ -64,9 +64,15 @@
       store.setPrediction(null);
       if (previous === 'connected') {
         store.log('system', 'Headset disconnected.');
-        // the session can't go on without the headset, so return to the electrode check and lock the other screens
+        // the session can't go on without the headset, so lock the other screens until the electrode check is passed again
         store.set('flow', { continued: false });
-        location.hash = '#/contact';
+        BCI.ui.choose({
+          title: 'Headset disconnected',
+          message: 'The headset was disconnected. Reconnect it, then go to the electrode check to start again.',
+          actions: [{ label: 'Go to electrode check', value: 'contact' }],
+        }).then(() => {
+          location.hash = '#/contact';
+        });
       }
       if (store.state.controller.running) BCI.engine.stop();
       if (store.state.calibration.status === 'running') BCI.engine.cancelCalibration();
@@ -232,6 +238,21 @@
       return request('/session/discard', 'POST')
         .then(() => store.set('controller', { awaitingDiscard: false }))
         .catch(reportFailure('discard the session'));
+    },
+
+    // Writes the stopped recording to a CSV file on this computer. Resolves true when it was saved.
+    saveSession() {
+      return request('/session/save', 'POST')
+        .then((body) => {
+          store.set('controller', { awaitingDiscard: false });
+          store.log('system', `Recording saved to ${body.file}.`);
+          BCI.ui.toast(`Recording saved: ${body.file}`, 'success');
+          return true;
+        })
+        .catch((err) => {
+          reportFailure('save the recording')(err);
+          return false;
+        });
     },
 
     // Returns the samples received since the last call, oldest first.
