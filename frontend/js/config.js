@@ -25,6 +25,10 @@
     contact: { goodMaxOhm: 500000, fairMaxOhm: 1000000 },
   });
 
+  // Dev mode: add ?dev to the address to open every screen without the electrode check or a headset.
+  // The backend still runs, so the games can be started and played with the keyboard.
+  BCI.DEV_MODE = /[?&]dev(=|&|$)/.test(location.search);
+
   // EEG classes the model can output. Add or rename entries here to change
   // what the classifier, dashboard, mapping screen and calibration use.
   BCI.CLASSES = Object.freeze([

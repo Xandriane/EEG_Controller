@@ -57,6 +57,8 @@ Start in this order:
 
 The backend only accepts browser and game connections from this computer.
 
+**Dev mode.** Add `?dev` to the frontend address (for example `http://127.0.0.1:8000/?dev`) to open every screen without the electrode check or a headset. The backend still has to be running. Games are started from the Games page and played with the keyboard, as usual. Live EEG, electrode readings and calibration still need the headset, because the backend refuses calibration until the signal is streaming. An orange banner shows while dev mode is on. Remove `?dev` from the address to leave it. The flag is read in `frontend/js/config.js` (`BCI.DEV_MODE`), and the gate is skipped in `frontend/js/app.js`.
+
 Games: start from the Games page, or run `python games/<game>.py --eeg` from the `games/` folder. Without `--eeg`, the spacebar (and the arrow keys for the simulated levels) stands in for the headset. Escape quits any game. Games run fullscreen unless `--windowed` is given.
 
 ## 4. Decisions and the reasons for them

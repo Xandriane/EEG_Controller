@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/contact.css">
   <link rel="stylesheet" href="css/games.css">
   <link rel="stylesheet" href="css/mental.css">
+  <link rel="stylesheet" href="css/devmode.css">
   <script>
     // Apply the saved theme before the first paint to avoid a flash of dark content.
     try {
@@ -18,6 +19,10 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="dev-banner" data-dev-banner role="status" hidden>
+    Dev mode: the electrode check is skipped, and the headset is not needed to open screens or play games. Live signal and calibration still need the headset. Remove <code>?dev</code> from the address to leave.
+  </div>
 
   <header class="topbar">
     <div class="brand">

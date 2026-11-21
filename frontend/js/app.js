@@ -12,7 +12,8 @@
 
   function showView() {
     // Until "Continue to dashboard" has been pressed, every other screen sends the user back to the contact check
-    if (currentView() !== 'contact' && !BCI.store.state.flow.continued) {
+    // Dev mode skips this gate, so every screen can be opened without the electrode check or a headset
+    if (currentView() !== 'contact' && !BCI.store.state.flow.continued && !BCI.DEV_MODE) {
       location.hash = '#/contact';
       return;
     }
@@ -111,6 +112,7 @@
     BCI.games.init();
     BCI.mental.init();
 
+    if (BCI.DEV_MODE) $('[data-dev-banner]').hidden = false;
     renderTheme();
     $('[data-action="toggle-theme"]').addEventListener('click', toggleTheme);
 
