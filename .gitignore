@@ -222,3 +222,4 @@ backend/recordings/
 
 # Recordings done by data collection script
 data-collection/*.csv
+data-collection/*.edf

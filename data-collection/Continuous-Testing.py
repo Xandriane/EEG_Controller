@@ -1,6 +1,7 @@
 # ===========================================================================
 # Author: Alex Mari Quinto - xandriane
 # Usage: py .\Continuous-Testing.py
+#        py .\Continuous-Testing.py [name].csv  (to convert an old CSV to EDF)
 #
 # Description: 
 #   Records EEG from a BrainBit 2 headband, visualizing samples/changes in graph
@@ -23,7 +24,7 @@
 # ===========================================================================
 
 # === Standard Python modules (comes with Python, nothing to install) ===
-import csv, re, textwrap, threading, time
+import csv, re, sys, textwrap, threading, time, traceback
 from collections import deque
 from datetime import datetime
 
@@ -242,10 +243,20 @@ def interpret(rel, artifact, all_bad):
             "#8a93a6")
 
 # ===========================================================================
+# Helper for EDF 
+# ===========================================================================
+def remove_drift(x, rate, sec=10):
+    k = int(sec * rate) | 1
+    h = k // 2
+    xp = np.pad(x, ((h, h), (0, 0)), mode="reflect")
+    c = np.cumsum(np.vstack([np.zeros((1, x.shape[1])), xp]), axis=0)
+    return x - (c[k:] - c[:-k]) / k
+
+# ===========================================================================
 # EDF Export 
 # ===========================================================================
-def csv_to_edf(csv_path, edf_path, rate, patient, start_dt):
-    if highlevel is None:
+def csv_to_edf(csv_path, edf_path, patient="", start_dt=None):
+    if pyedflib is None:
         print("pyedflib isn't installed, so no EDF was made. (pip install pyedflib)")
         return False
     
@@ -253,9 +264,14 @@ def csv_to_edf(csv_path, edf_path, rate, patient, start_dt):
     with open(csv_path, newline="") as f:
         reader = csv.reader(f)
         labels = next(reader)[5:]
-        rows = list(reader)
-    if not rows:
+        rows = [r for r in reader if len(r) == len(labels) + 5]
+    if len(rows) < 2:
+        print("Not enough data in the CSV to make an EDF.")
         return False
+
+    # Sampling rate = 1 /usual gap between time_s values
+    times = np.array([float(r[0]) for r in rows[:1000]])
+    rate = int(round(1 / np.median(np.diff(times))))
     
     # Annotations: one at every phase change, one at every marker
     annotations = []
@@ -263,29 +279,63 @@ def csv_to_edf(csv_path, edf_path, rate, patient, start_dt):
     for r in rows:
         t, phase, event = float(r[0]), r[1], r[2]
         if phase != last_phase:
-            annotations.append([t, -1, phase])
+            annotations.append((t, phase))
             last_phase = phase
         if event:
-            annotations.append([t, -1, event])
+            annotations.append((t, "marker"))
     
-    # Channel data in µV. Blank cells become NaN, then nan_to_num turns them into 0 
-    data = np.array([[float(v) if v else np.nan for v in r[5:]] for r in rows])
-    data = np.nan_to_num(data) & TO_MICROVOLTS
-    signals = [np.ascontiguousarray(data[:, i ]) for i in range(data.shape[1])]
-    
-    # EDF labels can be at most 16 characters
-    sig_headers = highlevel.make_signal_headers([lbl[:16] for lbl in labels], dimension="µV", sample_frequency=rate)
-    for h, s in zip(sig_headers, signals):
-        lo, hi = float(np.floor(s.min())), float(np.ceil(s.max()))
-        if lo == hi:
-            lo, hi = lo - 1, hi + 1
-            h["physical_min"], h["physical_min"] = lo, hi
-            
-    header = highlevel.make_header(patientname=patient, equipment="BrainBit2", startdate=start_dt)
-    header["annotations"] = annotations
-    highlevel.write_edf(edf_path, signals, sig_headers, header, file_type=pyedflib.FILETYPE_EDFPLUS)
+    # Channel data in µV. Blank cells become NaN, Anything non-finite then becomes 0
+    data = np.array([[float(v) if v else np.nan for v in r[5:]] for r in rows], dtype=np.float64)
+    data[~np.isfinite(data)] = 0.0
+    data *= TO_MICROVOLTS
+
+    # Caps at +/- 5000 µV. Real EEG and even big blinks are far smaller, so anything beyond
+    # is a glitch. W/o this, one huge glitch would stretch a channel's range and cost precision
+    # for the whole file (EDF only has 65,536 steps per channel)
+    data = remove_drift(data, rate)
+    np.clip(data, -5000, 5000, out=data)
+
+    f = pyedflib.EdfWriter(edf_path, len(labels), file_type=pyedflib.FILETYPE_EDFPLUS)
+    try:
+        for i, name in enumerate(labels):
+            # EDF stores each sample as a 16-bit integer scaled between physical_min & _max
+            # so use each channel's real range (rounded to whole µV)
+            lo, hi = float(np.floor(data[:, i].min())), float(np.ceil(data[:, i].max()))
+            if lo == hi:
+                lo, hi = lo - 1.0, hi + 1.0
+            f.setSignalHeader(i, {
+                "label": name[:16],
+                "dimension": "uV",
+                "sample_frequency": rate,
+                "physical_min": lo, "physical_max": hi,
+                "digital_min": -32768, "digital_max": 32767,
+                "transducer": "", "prefilter": "HP:0.1Hz",
+            })
+        f.setPatientName(patient.replace(" ", "_"))
+        f.setEquipment("BrainBit2")
+        if start_dt is not None:
+            f.setStartdatetime(start_dt.replace(microsecond=0))
+        f.writeSamples([np.ascontiguousarray(data[:, i]) for i in range(len(labels))])
+        for onset, text in annotations:
+            f.writeAnnotation(float(onset), -1, text.encode("ascii", "replace").decode())
+    finally:
+        f.close()
     return True
-    
+
+# This'll make existing CSVs into EDFs 
+def convert_existing(paths):
+    for path in paths:
+        stamp = re.search(r"(\d{8}_\d{6})", path)
+        start = datetime.strptime(stamp.group(1), "%Y%m%d_%H%M%S") if stamp else None
+        patient = path.split("_eeg_")[0].replace("\\", "/").split("/")[-1]
+        out = re.sub(r"\.csv$", "", path, flags=re.I) + ".edf"
+        try: 
+            if csv_to_edf(path, out, patient, start):
+                print(f"Saved {out}")
+        except Exception:
+            print(f"Couldn't convert {path}:")
+            traceback.print_exc()
+
 # ===========================================================================
 # Graph
 # ===========================================================================
@@ -462,6 +512,13 @@ def draw(ui, filt, rel, state, quality, header, trend_t, trend_v):
     ui["n_events"] = len(events)
 
     ui["fig"].suptitle(header, fontsize=13, color="#e6edf3", x=0.06, ha="left")
+
+# ===========================================================================
+# Convert-only mode: if CSV files are given on the command line, just turn into EDFs & exit
+# ===========================================================================
+if len(sys.argv) > 1:
+    convert_existing(sys.argv[1:])
+    raise SystemExit
 
 # ===========================================================================
 # 0. Check that a live graph window is possible
@@ -670,6 +727,7 @@ finally:
         sensor.disconnect()
     except Exception:
         pass
+
     with lock:
         batch = pending[:]
         pending.clear()
@@ -682,7 +740,7 @@ finally:
         # problem here can never cost a recording. CSV already saved
         if SAVE_EDF:
             try:
-                if csv_to_edf(csv_path, edf_path, fs, safe_name, rec_start):
+                if csv_to_edf(csv_path, edf_path, safe_name, rec_start):
                     print(f"Saved EDF copy to {edf_path}")
             except Exception as e:
                 print(f"Couldn't make the EDF file ({e}). The CSV is still saved.")
