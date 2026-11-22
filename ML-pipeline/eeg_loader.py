@@ -40,8 +40,11 @@ PHASE_TO_LABEL = {
     "Focus task": "focus",
     "Unfocus task": "not_focus",
     "Blink": "blink",
+    "Blinking": "blink",
     "Wink Left": "wink_left",
     "Wink Right": "wink_right",
+    "Winking Left": "wink_left",
+    "Winking Right": "wink_right",
     "Jaw Clench": "jaw_clench",
     "Eye Move": "eye_move",
 }
@@ -62,7 +65,7 @@ def session_out_dir(csv_path: Path) -> Path:
 @dataclass
 class Config:
     fs: int = FS
-    window_s: float = 1.0
+    window_s: float = 0.5      # short windows for real-time game control
     step_s: float = 0.5
     highpass_hz: float = 1.0
     lowpass_hz: float = 40.0
@@ -190,6 +193,9 @@ def make_windows(df, signal, bad, blocks, cfg: Config):
                 "label_source": "block",   # artifact timing not recorded; see notes
                 "ptp_max": float(np.max(np.ptp(seg, axis=0))),
             })
+    columns = ["block_id", "phase", "label", "t_start", "t_end", "label_source", "ptp_max"]
+    if not X:  # session with no labelled task blocks (e.g. calibration only)
+        return np.empty((0, len(CHANNELS), win), dtype=np.float32), pd.DataFrame(columns=columns)
     return np.stack(X).astype(np.float32), pd.DataFrame(rows)
 
 

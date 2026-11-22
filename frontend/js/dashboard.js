@@ -107,6 +107,7 @@
     const { device, controller, calibration } = state;
     if (device.status === 'connecting') return 'Waiting for the headset to connect…';
     if (device.status !== 'connected') return 'Connect the headset to enable the controller.';
+    if (controller.awaitingDiscard) return 'Discard the stopped session to start a new one.';
     if (calibration.status === 'running') return 'Calibration is in progress. The controller can start when it finishes.';
     if (controller.running) return `Predicting every ${CONFIG.predictionIntervalMs / 1000} s. Stop to pause command output.`;
     if (calibration.results) return 'Ready. Calibrated this session.';
@@ -123,8 +124,9 @@
     refs.controllerPill.textContent = pillText;
     refs.controllerPill.className = `pill pill--${pillTone}`;
 
-    refs.startBtn.disabled = controller.running || !connected || calibrating;
+    refs.startBtn.disabled = controller.running || !connected || calibrating || controller.awaitingDiscard;
     refs.stopBtn.disabled = !controller.running;
+    refs.discardBtn.hidden = !controller.awaitingDiscard;
     refs.calibrateBtn.textContent = calibrating ? 'Cancel calibration' : 'Calibrate headset';
     refs.calibrateBtn.disabled = !calibrating && (!connected || controller.running);
     refs.controllerHint.textContent = controllerHint(state);
@@ -312,6 +314,9 @@
       case 'stop':
         engine.stop();
         break;
+      case 'discard':
+        engine.discard();
+        break;
       case 'calibrate':
         if (store.state.calibration.status === 'running') engine.cancelCalibration();
         else engine.calibrate();
@@ -377,6 +382,7 @@
     refs.controllerPill = $('[data-controller-pill]', root);
     refs.startBtn = $('[data-action="start"]', root);
     refs.stopBtn = $('[data-action="stop"]', root);
+    refs.discardBtn = $('[data-action="discard"]', root);
     refs.calibrateBtn = $('[data-action="calibrate"]', root);
     refs.controllerHint = $('[data-controller-hint]', root);
     refs.calibrationBlock = $('[data-calibration-block]', root);

@@ -1,7 +1,7 @@
 /* Screen 3 (optional): Calibration workflow.
  *
- * Walks through each class with a prompt and a timer. Calibration is simulated,
- * so the results are illustrative and are labelled as such in the UI.
+ * Shows each class with a prompt. Calibration needs a classifier, so the
+ * engine refuses to start it until one is connected and shows no results before then.
  */
 (function (BCI) {
   'use strict';
@@ -100,7 +100,7 @@
       refs.remaining.textContent = `${remaining}s left in this step`;
     } else if (complete) {
       refs.stepLabel.textContent = 'Calibration complete';
-      refs.prompt.textContent = 'Review the simulated results below. You can recalibrate at any time.';
+      refs.prompt.textContent = 'Review the results below. You can recalibrate at any time.';
       refs.fill.style.width = '100%';
       refs.remaining.textContent = '';
     } else {

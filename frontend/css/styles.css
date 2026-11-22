@@ -945,7 +945,24 @@ h2 {
 .chart-wrap canvas {
   display: block;
   width: 100%;
-  height: clamp(260px, 40vh, 400px);
+  height: clamp(360px, 65vh, 720px);
+}
+
+/* What each channel is over, shown under the chart */
+.channel-notes {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+}
+
+.channel-notes dt {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.channel-notes dd {
+  margin: 0;
 }
 
 /* ---------- Controller and command ---------- */

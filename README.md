@@ -14,22 +14,22 @@ cd frontend && python3 -m http.server 8000
 Screens:
 - **Dashboard**: headset connection and per-electrode signal quality, an overall signal quality indicator (Good/Fair/Poor with a strength meter, a poor-signal warning and a tooltip on how it affects classification), live 4-channel EEG chart (pause/resume), current classification with class probabilities, confidence meter with threshold, start/stop/calibrate controls, active command status and activity log.
 - **Command Mapping**: per-class command dropdowns, enable/disable toggles, confidence threshold, shared-command warnings, save, discard and reset (with confirmation). Saved settings persist in the browser.
-- **Calibration**: guided per-class workflow with simulated results.
+- **Calibration**: guided per-class workflow. It needs a classifier, which is not connected yet, so it cannot start.
 
-Without the EEG bridge, all EEG data, classifications and command outcomes are simulated. Nothing is sent to the computer's keyboard. Class names, commands and default mappings are defined in `frontend/js/config.js`.
+The UI shows no EEG data until the backend and the EEG app are running. Nothing is simulated. There is no classifier yet, so no predictions or commands are produced, and nothing is sent to the computer's keyboard. Class names, commands and default mappings are defined in `frontend/js/config.js`.
 
 ### Live headband mode
 
-With a BrainBit 2 headband, run the EEG bridge before opening the UI. It connects to the headband with the BrainBit SDK and serves the data to the browser on `http://127.0.0.1:8765`.
+With a BrainBit 2 headband, start the backend before opening the UI, then start the EEG app. The EEG app connects to the headband and sends its data to the backend, which serves it to the browser on `http://127.0.0.1:8001`.
 
 ```
-pip install neurosdk
-python3 backend/eeg_bridge.py
+cd backend
+uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-Then open the UI as above. If the bridge is running when the page loads, the dashboard uses the real headset:
-- **Connect / Disconnect** scan for the headband and stop it.
-- **Live EEG** and **Signal quality** come from the headband. Quality is a rough per-channel score (good, noisy or flat) from the last second of signal.
-- **Start** begins a recording CSV in `backend/recordings/` (time, pack, marker and µV per channel). **Stop** closes it.
+Then open the UI as above. If the backend is running when the page loads, the dashboard uses the real headset:
+- **Connect / Disconnect**: the EEG app connects to the headband on its own, so these only show a reminder.
+- **Live EEG** and **Signal quality** come from the headband. Quality is a per-channel label (good, noisy or flat) from the EEG app.
+- **Start** begins a session in the backend. **Stop** ends it.
 
-Predictions, confidence, calibration and command outcomes are still simulated in live mode. If the bridge is not running, the UI falls back to simulated data.
+There is no classifier yet, so predictions, confidence, calibration and command outcomes are not produced in live mode. If the backend is not running, the headset shows as disconnected.

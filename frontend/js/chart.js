@@ -1,8 +1,8 @@
 /* Live EEG waveform chart drawn on a <canvas>.
  *
- * While the headset is connected and not paused, the chart draws samples from
- * the EEG bridge when it is running, or from the simulated EEG source otherwise.
- * It only animates while its host view is active.
+ * While the headset is connected and not paused, the chart draws the live
+ * samples the backend streams from the BrainBit headband. Without a headset it
+ * stays flat. It only animates while its host view is active.
  */
 (function (BCI) {
   'use strict';
@@ -24,15 +24,10 @@
     // Track which EEG channels are visible
     const visibleChannels = channels.map(() => true);
 
-    const source = BCI.createEEGSource(channels.length);
-
     let head = 0;               // index where the next sample is written
-    let sampleIndex = 0;
-    let pending = 0;            // fractional samples carried between frames
     let paused = false;
     let active = false;
     let frameId = null;
-    let lastTs = null;
     let size = { w: 0, h: 0, dpr: 1 };
     let colors = null;
 
@@ -61,40 +56,20 @@
     function pushFrame(values) {
       for (let c = 0; c < buffers.length; c++) buffers[c][head] = values[c];
       head = (head + 1) % N;
-      sampleIndex++;
-    }
-
-    function pushSimulated(dt, noiseLevel) {
-      pending += dt * sampleRate;
-      const count = Math.floor(pending);
-      pending -= count;
-      for (let k = 0; k < count; k++) {
-        pushFrame(source(sampleIndex / sampleRate, noiseLevel));
-      }
     }
 
     function clearBuffers() {
       buffers.forEach((buf) => buf.fill(0));
       head = 0;
-      pending = 0;
     }
 
-    function frame(ts) {
+    function frame() {
       frameId = requestAnimationFrame(frame);
-      const dt = lastTs === null ? 0 : Math.min(0.1, (ts - lastTs) / 1000);
-      lastTs = ts;
-
       const { device } = BCI.store.state;
       const connected = device.status === 'connected';
-      if (BCI.hardware.isAvailable()) {
-        // Real samples from the bridge. Drain them even while paused so they do not pile up.
-        const incoming = BCI.hardware.drain();
-        if (connected && !paused) incoming.forEach(pushFrame);
-      } else if (connected && !paused) {
-        const avgQuality = device.quality.reduce((a, b) => a + b, 0) / device.quality.length;
-        // Poorer contact adds more noise to the drawn signal.
-        pushSimulated(dt, 1 + (100 - avgQuality) / 35);
-      }
+      // Drain even while paused so samples do not pile up in the queue.
+      const incoming = BCI.hardware.drain();
+      if (connected && !paused) incoming.forEach(pushFrame);
       draw(device.status);
     }
 
@@ -237,7 +212,6 @@
 
     function start() {
       if (frameId !== null) return;
-      lastTs = null;
       frameId = requestAnimationFrame(frame);
     }
 

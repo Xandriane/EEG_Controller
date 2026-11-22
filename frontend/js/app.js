@@ -43,11 +43,11 @@
     controller.textContent = controllerText;
   }
 
-  // Labels say "simulated" unless the EEG bridge supplies the headset data.
+  // Labels describe the headband only when the backend is running and supplying its data.
   function renderDataSource() {
     if (!BCI.hardware.isAvailable()) return;
     const label = $('[data-data-source]');
-    if (label) label.textContent = 'Live headset · simulated classification';
+    if (label) label.textContent = 'Live headset · no classifier';
     const signal = $('[data-signal-source]');
     if (signal) signal.textContent = 'Live 4-channel recording · 250 Hz · microvolts (µV)';
     const canvas = $('[data-eeg-canvas]');
