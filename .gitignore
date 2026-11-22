@@ -219,6 +219,7 @@ __marimo__/
 
 # Recordings done by data collection script
 data-collection/*.csv
+data-collection/*.edf
 
 # Backend session recordings and database: participant data stays on a machine
 backend/data/
