@@ -1,0 +1,13 @@
+/* Dev mode banner (?dev in the address). It is shown only while dev mode is on. */
+.dev-banner:not([hidden]) {
+  display: block;
+  padding: 8px 16px;
+  background: #f2a541;
+  color: #1d1408;
+  font-size: 14px;
+  text-align: center;
+}
+
+.dev-banner code {
+  font-family: ui-monospace, Menlo, monospace;
+}

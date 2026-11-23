@@ -1,81 +1,97 @@
 import pygame
 
+from controls import EEGClient, open_game_window, present, use_eeg, wants_quit
+
 pygame.init()
 
 WIDTH = 800
 HEIGHT = 600
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+screen = open_game_window(WIDTH, HEIGHT, "Relaxation Tree")
 pygame.display.set_caption("Relaxation Tree")
 
 clock = pygame.time.Clock()
 
-calm_level = 50
 font = pygame.font.SysFont(None, 36)
-
-growth = 0
-growth_rate = 0.05
-
-final_time = None
-session_time = 60
-start_time = pygame.time.get_ticks()
-
-game_over = False
-won = False
-
 small_font = pygame.font.SysFont(None, 24)
 
-instructions = small_font.render(
-    "Stay calm to grow the tree. Up/Down arrows simulate EEG input.",
-    True,
-    (60, 60, 60)
-)
+# With --eeg, the tree's height is the relative relaxation from the dashboard (0-100%), right now.
+# Without it, Up and Down set a simulated level, so the game can be tried without the headset.
+eeg = EEGClient() if use_eeg() else None
+simulated_level = 50.0
 
+MAX_GROWTH_PER_SEC = 3.0   # growth rate at 100% relaxation (full height, 100, takes about 33 s)
+session_ms = 60 * 1000     # the session counts only the time the level is known
+growth = 0.0               # tree height, 0 (ground) to 100 (fully grown). It only ever goes up
+won = False
+active_ms = 0
+level_total = 0.0          # sum of the level over the active frames, for the average at the end
+level_frames = 0
+game_over = False
+
+if eeg is not None:
+    instructions_text = "The tree grows with your relative relaxation: 0% stays at the ground, 100% is full height."
+else:
+    instructions_text = "Keyboard test: Up and Down set the level. Run with --eeg to use the headset."
+instructions = small_font.render(instructions_text, True, (60, 60, 60))
+
+running = True
 
 running = True
 
 while running:
+    dt = clock.get_time()   # ms since the last frame
+
     for event in pygame.event.get():
-        if event.type == pygame.QUIT:
+        if wants_quit([event]):   # window closed, or Escape
             running = False
 
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_r and game_over:
-                calm_level = 50
-                growth = 0
-                start_time = pygame.time.get_ticks()
-                game_over = False
-                won = False
-                final_time = None
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_r and game_over:
+            active_ms = 0
+            level_total = 0.0
+            level_frames = 0
+            simulated_level = 50.0
+            game_over = False
+            growth = 0.0
+            won = False
+
     keys = pygame.key.get_pressed()
 
-    if not game_over:
+    held = False   # true while the headset reports an artifact: the library is holding its last values
+    if eeg is not None:
+        levels = eeg.levels()
+        known = levels is not None and levels["calibrated"] and levels["relaxation"] is not None
+        if known:
+            calm_level = levels["relaxation"]
+            held = bool(levels.get("artifact"))
+            status = "Paused: artifact on, values held" if held else "Live: relative relaxation from your headset"
+        else:
+            calm_level = 0.0
+            status = "Calibrate on the dashboard to start the session"
+    else:
         if keys[pygame.K_UP]:
-            calm_level += 1
-
+            simulated_level = min(100.0, simulated_level + 1)
         if keys[pygame.K_DOWN]:
-            calm_level -= 1
+            simulated_level = max(0.0, simulated_level - 1)
+        calm_level = simulated_level
+        known = True
+        status = "Keyboard test: simulated level"
 
-    calm_level = max(0, min(100, calm_level))
-
-    if not game_over:
-        if calm_level >= 70:
-            growth += growth_rate
-        elif calm_level < 40:
-            growth -= growth_rate
-
-    growth = max(0, min(100, growth))
-
-    elapsed_time = (pygame.time.get_ticks() - start_time) // 1000
-    time_left = max(0, session_time - elapsed_time)
-
-    if growth >= 100 and not game_over:
-        game_over = True
-        won = True
-        final_time = time_left
-    elif time_left == 0 and not game_over:
-        game_over = True
-        final_time = 0
+    # the session runs only while the level is known, for 60 seconds or until the tree is fully grown
+    if known and not game_over:
+        active_ms += dt
+        level_total += calm_level
+        level_frames += 1
+        # the growth rate is the level as a share of the maximum rate: 0% stands still, 100% grows at full rate.
+        # It never goes negative, so the tree can't sink back into the ground
+        if not held:
+            growth = min(100.0, growth + (calm_level / 100.0) * MAX_GROWTH_PER_SEC * dt / 1000.0)
+        if growth >= 100:
+            game_over = True
+            won = True
+        elif active_ms >= session_ms:
+            game_over = True
+    time_left = max(0, (session_ms - active_ms + 999) // 1000)
 
     if growth < 25:
         stage = "Sprout"
@@ -90,20 +106,21 @@ while running:
 
     screen.fill((220, 235, 220))
 
-    text = font.render(f"Calm Level: {calm_level}", True, (40, 40, 40))
+    text = font.render(f"Relaxation: {calm_level:.0f}%", True, (40, 40, 40))
     screen.blit(text, (30, 30))
 
     stage_text = font.render(f"Growth Stage: {stage}", True, (40, 40, 40))
     screen.blit(stage_text, (400, 30))
 
-    display_time = final_time if game_over else time_left
+    display_time = time_left
     timer_text = font.render(f"Time: {display_time}", True, (40, 40, 40))
     screen.blit(timer_text, (600, 80))
 
     screen.blit(instructions, (30, 130))
+    screen.blit(small_font.render(status, True, (60, 60, 60)), (30, 110))
 
     pygame.draw.rect(screen, (180, 180, 180), (30, 80, 300, 30))
-    pygame.draw.rect(screen, (70, 160, 90), (30, 80, calm_level * 3, 30))
+    pygame.draw.rect(screen, (70, 160, 90), (30, 80, int(calm_level * 3), 30))
 
     ground_y = 520
     center_x = WIDTH // 2
@@ -251,22 +268,19 @@ while running:
             8
         )
     if game_over:
-        if won:
-            message = "Tree Fully Grown!"
-        else:
-            message = "Session Complete"
-
-        end_text = font.render(message, True, (40, 40, 40))
+        average = level_total / level_frames if level_frames else 0
+        message = "Tree Fully Grown!" if won else "Session complete"
+        end_text = font.render(f"{message}. Average relaxation {average:.0f}%", True, (40, 40, 40))
         restart_text = small_font.render(
             "Press R to start a new session",
             True,
             (60, 60, 60)
         )
 
-        screen.blit(end_text, (560, 250))
+        screen.blit(end_text, (120, 250))
         screen.blit(restart_text, (535, 290))
 
-    pygame.display.flip()
+    present()
     clock.tick(60)
 
 pygame.quit()

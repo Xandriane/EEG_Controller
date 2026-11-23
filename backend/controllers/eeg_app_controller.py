@@ -10,6 +10,26 @@ from views.frontend_messages import FrontendMessages
 
 # these only check the data, they never change it
 
+def clamp_level(value) -> float | None:
+    # a level from the Emotions library, kept to 0-100 (relative values can go past 100), or None if it isn't a number
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return max(0.0, min(100.0, float(value)))
+
+
+# In practice, attention and relaxation rarely go much above this (in calibrated sessions, relative attention's 99th
+# percentile was about 73 and relative relaxation's about 52). Games see 100 at this level, so they can reach the top.
+GAME_LEVEL_PEAK = 70.0
+
+
+def game_level(value) -> float | None:
+    # a level for the games: the raw level scaled so GAME_LEVEL_PEAK is 100, and kept to 0-100
+    level = clamp_level(value)
+    if level is None:
+        return None
+    return min(100.0, level * 100.0 / GAME_LEVEL_PEAK)
+
+
 def is_number(value) -> bool:
     # True and False count as numbers in Python, so they're ruled out on purpose
     return isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -93,6 +113,16 @@ class EEGAppController:
             await self.handle_signal_quality(payload)
         elif message_type == "eeg_samples":
             await self.handle_eeg_samples(payload)
+        elif message_type == "resistance":
+            await self.handle_resistance(payload)
+        elif message_type == "headset_mode":
+            await self.handle_headset_mode(payload)
+        elif message_type == "mental_state":
+            await self.handle_mental_state(payload)
+        elif message_type == "battery":
+            await self.handle_battery(payload)
+        elif message_type == "artifact_event":
+            await self.handle_artifact_event(payload)
         elif message_type == "activity_log":
             await self.frontend_controller.send_to_all_browsers(
                 self.frontend_messages.build_activity_log_message(self.read_text(payload)))
@@ -148,6 +178,69 @@ class EEGAppController:
             self.session.add_samples(samples)
         await self.frontend_controller.send_to_all_browsers(
             self.frontend_messages.build_eeg_samples_message(samples))
+
+    async def handle_artifact_event(self, payload: dict):
+        # e.g. {"label": "artifact", "active": true}: an artifact has started (or ended, active false).
+        # The dashboard shows both. Games count only the start, so one artifact is one press.
+        # A message without "active" (e.g. fake_artifact_sender.py) counts as a start.
+        label = payload["label"]
+        active = payload.get("active", True)
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"artifact_event label needs to be text, got {label}")
+        if not isinstance(active, bool):
+            raise ValueError(f"artifact_event active needs to be true or false, got {active}")
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_artifact_event_message(label, active))
+        if active:
+            await self.frontend_controller.send_to_all_games(
+                self.frontend_messages.build_artifact_event_message(label, active))
+
+    async def handle_mental_state(self, payload: dict):
+        # e.g. {"attention": 55.0, "relaxation": 40.0, "calibrated": false, "calibrationPercent": 0,
+        #       "bands": {"delta": 10.0, "theta": 12.0, "alpha": 30.0, "beta": 35.0, "gamma": 13.0}}
+        # Attention and relaxation estimates from the Emotions library. Shown on the dashboard only, not kept
+        if not isinstance(payload, dict):
+            raise ValueError(f"mental_state needs an object, got {payload}")
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_mental_state_message(payload))
+        # the games get the relative levels, clamped to 0-100, and only once the calibration is done
+        calibrated = payload.get("calibrated") is True
+        attention = game_level(payload.get("attentionRel")) if calibrated else None
+        relaxation = game_level(payload.get("relaxationRel")) if calibrated else None
+        artifact = payload.get("artifact") is True
+        await self.frontend_controller.send_to_all_games(
+            self.frontend_messages.build_game_levels_message(calibrated, attention, relaxation, artifact))
+
+    async def handle_battery(self, payload: dict):
+        # e.g. {"percent": 82}, sent by the EEG app when the headband's battery level changes
+        percent = payload["percent"]
+        if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100:
+            raise ValueError(f"battery needs a whole percent from 0 to 100, got {percent}")
+        self.headset.update_battery(percent)
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_battery_message(percent))
+
+    async def handle_headset_mode(self, payload: dict):
+        # e.g. {"mode": "signal"}, sent by the EEG app after it switches. It's the source of truth for the mode
+        mode = payload["mode"]
+        if mode not in ("contact", "signal"):
+            raise ValueError(f"headset mode needs to be contact or signal, got {mode}")
+        self.headset.update_mode(mode)
+        await self.send_headset_status_to_browsers()
+
+    async def handle_resistance(self, payload: dict):
+        # e.g. {"O1": 210000.0, "O2": null, "T3": 480000.0, "T4": 95000.0}, electrode resistance in ohms.
+        # null means the electrode gave no reading (for example, not touching the skin)
+        resistance: dict[str, float | None] = {}
+        for name in self.headset.channel_names:
+            value = payload.get(name)
+            if value is not None and (not is_number(value) or value < 0):
+                raise ValueError(f"resistance for {name} needs a number of 0 or more, or null, got {value}")
+            resistance[name] = None if value is None else float(value)
+
+        self.headset.update_resistance(resistance)
+        await self.frontend_controller.send_to_all_browsers(
+            self.frontend_messages.build_resistance_message(resistance))
 
     async def handle_eeg_app_leaving(self):
         self.eeg_app_connection = None

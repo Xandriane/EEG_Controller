@@ -224,3 +224,8 @@ data-collection/*.edf
 # Backend session recordings and database: participant data stays on a machine
 backend/data/
 *.db
+
+# Recordings from people, and results derived from them (see docs/PROJECT_NOTES.md, section 9)
+ML-pipeline/data/
+ML-pipeline/results/
+data-collection/raw_recordings/

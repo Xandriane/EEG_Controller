@@ -2,7 +2,7 @@ import pygame
 import sys
 import random
 
-from controls import UpButton, DownButton, LeftButton, RightButton
+from controls import UpButton, DownButton, LeftButton, RightButton, open_game_window, present, wants_quit
 
 WIDTH, HEIGHT, FPS = 800, 600, 60   #screen dimensions and frames per second
 
@@ -37,7 +37,7 @@ class Game:
 
     def __init__(self):
         pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.screen = open_game_window(WIDTH, HEIGHT, "Simon")
         pygame.display.set_caption("Simon")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 48)
@@ -135,12 +135,12 @@ class Game:
             self.draw_text("Game over", 485)
             self.draw_text(f"Best {self.best}", 530, self.small_font)
             self.draw_text("Press an arrow key to restart", 565, self.small_font)
-        pygame.display.flip()
+        present()
 
     def run(self):
         while True:
             events = pygame.event.get()
-            if any(e.type == pygame.QUIT for e in events):
+            if wants_quit(events):   # window closed, or Escape
                 break
             self.update(events)
             self.draw()

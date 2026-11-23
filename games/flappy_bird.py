@@ -8,7 +8,7 @@ import sys
 import pygame
 
 # Import Controls
-from controls import SpacebarButton
+from controls import single_button, open_game_window, present, wants_quit
 
 # Define game resolution and framerate
 WIDTH, HEIGHT = 800, 600
@@ -87,12 +87,12 @@ class Game:
     # initial values, controls, and tools
     def __init__(self):
         pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.screen = open_game_window(WIDTH, HEIGHT, "Flappy Bird")
         pygame.display.set_caption("Flappy Bird (single button)")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 48)
         self.small_font = pygame.font.SysFont(None, 28)
-        self.button = SpacebarButton()
+        self.button = single_button()  # spacebar, or EEG artifacts when run with --eeg
         self.best = 0
         self.lives = LIVES
         self.reset()
@@ -173,14 +173,14 @@ class Game:
             self.draw_text("Game over", HEIGHT // 2 - 60)
             self.draw_text(f"Score {self.score}   Best {self.best}", HEIGHT // 2 - 15, self.small_font)
             self.draw_text("Press SPACE to restart", HEIGHT // 2 + 25, self.small_font)
-        pygame.display.flip()
+        present()
 
     # Method to run game 
      # Runs infinitely until player exits
     def run(self):
         while True:
             events = pygame.event.get()
-            if any(e.type == pygame.QUIT for e in events):
+            if wants_quit(events):   # window closed, or Escape
                 break
             self.update(self.button.pressed(events))
             self.draw()

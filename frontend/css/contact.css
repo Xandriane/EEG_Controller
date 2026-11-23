@@ -1,0 +1,97 @@
+/* Electrode contact page. Uses the colour tokens from styles.css (--ok, --warn, --danger, --text-muted). */
+
+.contact-summary {
+  margin-top: 16px;
+}
+
+/* Two rows: T3 and T4 (the sides) on top, spread wider apart; O1 and O2 (the back) below, a narrower pair. */
+.contact-map {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.contact-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.contact-row--temporal {
+  gap: 56px;
+}
+
+.contact-row--occipital {
+  gap: 16px;
+  width: 78%;
+  margin: 0 auto;
+}
+
+@media (max-width: 560px) {
+  .contact-row--temporal,
+  .contact-row--occipital {
+    gap: 14px;
+    width: 100%;
+  }
+}
+
+.contact-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.contact-light {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--border-strong);
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.contact-light.is-good {
+  background: var(--ok);
+  box-shadow: 0 0 18px var(--ok);
+}
+
+.contact-light.is-fair {
+  background: var(--warn);
+  box-shadow: 0 0 14px var(--warn);
+}
+
+.contact-light.is-poor {
+  background: var(--danger);
+  box-shadow: 0 0 14px var(--danger);
+}
+
+.contact-light.is-none {
+  background: transparent;
+  border: 2px dashed var(--text-muted);
+}
+
+.contact-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.contact-info h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.contact-info p {
+  margin: 2px 0 0;
+}
+
+.contact-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.contact-reading strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
