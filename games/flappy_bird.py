@@ -3,9 +3,12 @@
 Press the button (spacebar for now) to flap. Avoid the pipes.
 """
 # Import necessary packages
+import math
 import random
 import sys
 import pygame
+
+import sounds
 
 # Import Controls
 from controls import single_button, open_game_window, present, wants_quit
@@ -22,6 +25,10 @@ PIPE_SPEED = 4  # Increase speed of the pipes traveling across the screen
 PIPE_GAP = 200 # Increase gap to pass through pipes
 PIPE_WIDTH = 70
 PIPE_SPACING = 300  # Decrease frequency of pipe spawning
+# after a crash, a blink is ignored for this long, so one artifact burst can't restart the game at once
+RESTART_GUARD_MS = 1000
+STAR_CHANCE = 0.5  # chance that a new pipe brings a star with it, halfway to the next pipe
+STAR = (255, 240, 60)
 
 # Add a variable 'lives' to allow for errors 
 LIVES = 3
@@ -82,18 +89,50 @@ class Pipe:
             pygame.draw.rect(screen, PIPE, r)
 
 
+def star_points(cx, cy, outer, inner):
+    """The ten corners of a five-pointed star, with one point up."""
+    points = []
+    for i in range(10):
+        radius = outer if i % 2 == 0 else inner
+        angle = math.pi / 2 + i * math.pi / 5
+        points.append((cx + radius * math.cos(angle), cy - radius * math.sin(angle)))
+    return points
+
+
+# A small yellow star between the pipes. It drifts left with the pipes, and flying through it collects it.
+class Star:
+    RADIUS = 10
+
+    def __init__(self, x):
+        self.x = x
+        self.y = random.randint(90, HEIGHT - 90)
+        self.collected = False
+
+    def update(self):
+        self.x -= PIPE_SPEED
+
+    def rect(self):
+        r = self.RADIUS
+        return pygame.Rect(self.x - r, self.y - r, 2 * r, 2 * r)
+
+    def draw(self, screen):
+        pygame.draw.polygon(screen, STAR, star_points(self.x, self.y, self.RADIUS, self.RADIUS // 2 + 1))
+
+
 class Game:
     # Initialize the game session with display of chosen resolution
     # initial values, controls, and tools
     def __init__(self):
         pygame.init()
+        sounds.init()
         self.screen = open_game_window(WIDTH, HEIGHT, "Flappy Bird")
         pygame.display.set_caption("Flappy Bird (single button)")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 48)
         self.small_font = pygame.font.SysFont(None, 28)
         self.button = single_button()  # spacebar, or EEG artifacts when run with --eeg
-        self.best = 0
+        self.best = 0          # best pipes passed this session
+        self.best_stars = 0    # best stars collected this session
         self.lives = LIVES
         self.reset()
 
@@ -102,7 +141,10 @@ class Game:
         self.bird = Bird()
         self.pipes = [Pipe(WIDTH + 100)]
         self.score = 0
+        self.stars = []
+        self.stars_collected = 0
         self.state = "ready"  # ready -> playing -> over
+        self.crashed_at = 0  # when the bird last crashed (ms), for the restart guard
 
     # Method to update the game state as it's running
     def update(self, button_pressed):
@@ -111,17 +153,22 @@ class Game:
             if button_pressed:
                 self.state = "playing"
                 self.bird.flap()
+                sounds.play("jump")
             return
 
         # Event for player to restart game
         if self.state == "over":
-            if button_pressed:
+            if button_pressed and pygame.time.get_ticks() - self.crashed_at > RESTART_GUARD_MS:
                 self.reset()
+                self.state = "playing"
+                self.bird.flap()
+                sounds.play("jump")
             return
 
         # Event if player flaps/inputs
         if button_pressed:
             self.bird.flap()
+            sounds.play("jump")
         self.bird.update()
 
         # Raise score as player moves through gap
@@ -135,15 +182,31 @@ class Game:
         # Check to spawn new pipe
         if self.pipes[-1].x < WIDTH - PIPE_SPACING:
             self.pipes.append(Pipe(WIDTH))
+            if random.random() < STAR_CHANCE:
+                self.stars.append(Star(WIDTH - PIPE_SPACING // 2))
         self.pipes = [p for p in self.pipes if p.x + PIPE_WIDTH > 0]
+
+        # Stars drift with the pipes. Flying through one collects it and plays the start sound.
+        for star in self.stars:
+            star.update()
+        bird_rect = self.bird.rect()
+        for star in self.stars:
+            if bird_rect.colliderect(star.rect()):
+                star.collected = True
+                self.stars_collected += 1
+                sounds.play("start")
+        self.stars = [s for s in self.stars if not s.collected and s.x + Star.RADIUS > 0]
 
         # Event for when player hits an obstacle
         if self.collided():
             #self.lives -= 1
             #if self.lives == 0:
             self.best = max(self.best, self.score)
+            self.best_stars = max(self.best_stars, self.stars_collected)
             self.lives = LIVES  # Reset lives to starting value
             self.state = "over"
+            self.crashed_at = pygame.time.get_ticks()
+            sounds.play("flappy_crash")
 
     # Method for when player collides with obstacle
     def collided(self):
@@ -164,15 +227,20 @@ class Game:
         self.screen.fill(BG)
         for pipe in self.pipes:
             pipe.draw(self.screen)
+        for star in self.stars:
+            star.draw(self.screen)
         self.bird.draw(self.screen)
 
         self.draw_text(str(self.score), 40)
+        counter = self.small_font.render(f"Stars: {self.stars_collected}", True, TEXT)
+        self.screen.blit(counter, (WIDTH - counter.get_width() - 16, 16))
         if self.state == "ready":
             self.draw_text("Press SPACE to flap", HEIGHT // 2 - 80)
         elif self.state == "over":
-            self.draw_text("Game over", HEIGHT // 2 - 60)
-            self.draw_text(f"Score {self.score}   Best {self.best}", HEIGHT // 2 - 15, self.small_font)
-            self.draw_text("Press SPACE to restart", HEIGHT // 2 + 25, self.small_font)
+            self.draw_text("Game over", HEIGHT // 2 - 70)
+            self.draw_text(f"Score {self.score}   Best {self.best}", HEIGHT // 2 - 35, self.small_font)
+            self.draw_text(f"Stars {self.stars_collected}   Best stars {self.best_stars}", HEIGHT // 2 - 5, self.small_font)
+            self.draw_text("Blink to restart", HEIGHT // 2 + 30, self.small_font)
         present()
 
     # Method to run game 

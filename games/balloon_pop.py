@@ -2,9 +2,12 @@ import math
 
 import pygame
 
+import sounds
+
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
 pygame.init()
+sounds.init()
 
 # -----------------------------
 # Window setup
@@ -43,6 +46,9 @@ pop_size = 100
 dead_zone = 0.15
 inflate_rate = 25.0
 leak_rate = 4.0
+# the inflate sound plays only while the balloon grows faster than this (size units per second),
+# so a balloon that is barely moving stays quiet
+inflate_sound_min_rate = 1.0
 
 # attention above this inflates no faster than this value. The headset levels are already scaled so that a raw
 # focus of 70 (GAME_LEVEL_PEAK in the backend) reads as 100, so the cap is 100 on the game's scale.
@@ -97,11 +103,13 @@ while running:
         # the first blink (or spacebar) starts the game
         if pressed:
             started = True
+            sounds.play("start")
 
     elif game_over:
         # a blink restarts after a pop, once the guard time has passed
         if pressed and pygame.time.get_ticks() - popped_at > restart_guard_ms:
             restart_game()
+            sounds.play("start")
 
     for event in events:
 
@@ -113,13 +121,13 @@ while running:
             # R restarts after a pop too, as a backup to the blink
             if event.key == pygame.K_r and game_over and pygame.time.get_ticks() - popped_at > restart_guard_ms:
                 restart_game()
+                sounds.play("start")
 
     # -----------------------------
     # Attention level: arrow keys when held, otherwise from the headset with --eeg
     # -----------------------------
     keys = pygame.key.get_pressed()
     live = True         # False when there is no usable reading, so the balloon holds still
-    artifact_on = False
 
     if keys[pygame.K_UP] or keys[pygame.K_DOWN]:
         if not game_over:
@@ -132,14 +140,9 @@ while running:
     elif eeg is not None:
         levels = eeg.levels()
         if levels is not None and levels["calibrated"] and levels["attention"] is not None:
-            artifact_on = levels["artifact"] is True
-            # while an artifact is on, the library is holding its last values, so keep the balloon as it is
-            if not artifact_on:
-                attention_level = levels["attention"]
-            if artifact_on:
-                status = "Paused: artifact on, size held"
-            else:
-                status = "Live: relative attention from your headset"
+            # during an artifact the library holds its last value, so the balloon keeps it
+            attention_level = levels["attention"]
+            status = "Live: relative attention from your headset"
         else:
             live = False
             status = "Calibrate on the dashboard to fill the balloon"
@@ -156,7 +159,8 @@ while running:
     # seconds since the last frame, capped so a stall doesn't make a big jump
     dt = min(clock.get_time(), 100) / 1000
 
-    if started and not game_over and live and not artifact_on:
+    loop_sound = None   # the balloon sound to loop this frame: inflating, deflating, or silence
+    if started and not game_over and live:
         attention = min(attention_level, attention_cap) / 100
         if attention > dead_zone:
             rate = inflate_rate * (attention - dead_zone) / (1 - dead_zone)
@@ -165,11 +169,25 @@ while running:
         size += rate * dt
         size = max(min_size, size)
 
+        if rate > inflate_sound_min_rate:
+            loop_sound = "balloon_inflate"
+        elif rate < 0:
+            loop_sound = "balloon_deflate"
+        else:
+            loop_sound = None
+        # at its smallest the balloon can't deflate any more, so the deflate sound stops
+        if size <= min_size and rate < 0:
+            loop_sound = None
+
         if size >= pop_size:
             size = pop_size
             game_over = True
             popped_at = pygame.time.get_ticks()
             popped_count += 1
+            sounds.play("pop")
+            loop_sound = None
+
+    sounds.set_loop(loop_sound)
 
     # -----------------------------
     # Draw background

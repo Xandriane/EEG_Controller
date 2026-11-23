@@ -2,10 +2,13 @@ import random
 
 import pygame
 
+import sounds
+
 from controls import (EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg,
                       wants_quit)
 
 pygame.init()
+sounds.init()
 
 # -----------------------------
 # Window setup
@@ -129,11 +132,13 @@ while running:
         # the first blink (or spacebar) starts the game; it doesn't dodge yet
         if pressed:
             started = True
+            sounds.play("start")
 
     elif game_over:
         # a blink restarts after a crash, once the guard time has passed
         if pressed and pygame.time.get_ticks() - crashed_at > restart_guard_ms:
             restart_game()
+            sounds.play("start")
             started = True
 
     elif pressed:
@@ -155,6 +160,7 @@ while running:
             # R restarts after a crash too, as a backup to the blink
             if event.key == pygame.K_r and game_over and pygame.time.get_ticks() - crashed_at > restart_guard_ms:
                 restart_game()
+                sounds.play("start")
                 started = True
 
     # -----------------------------
@@ -164,12 +170,9 @@ while running:
     if eeg is not None:
         levels = eeg.levels()
         if levels is not None and levels["calibrated"] and levels["attention"] is not None:
-            # while an artifact is on, the library is holding its last values, so keep the speed as it is
-            if not levels["artifact"]:
-                attention_level = levels["attention"]
+            # during an artifact the library holds its last value, so the car keeps going with it
+            attention_level = levels["attention"]
             status = "Live: relative attention from your headset"
-            if levels["artifact"]:
-                status = "Paused: artifact on, speed held"
         else:
             status = "Calibrate on the dashboard to set the speed"
     else:

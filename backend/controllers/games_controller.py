@@ -9,10 +9,10 @@ GAMES_DIR: Path = Path(__file__).resolve().parents[2] / "games"
 # "ready" games can be played now. The others are shown on the Games page but can't be started yet.
 GAMES: dict[str, dict] = {
     "wall_dodge": {"title": "Wall Dodge", "script": "wall_dodge.py", "ready": True},
-    "flappy_bird": {"title": "Flappy Bird", "script": "flappy_bird.py", "ready": True},
-    "racecar": {"title": "Racecar", "script": "racecar.py", "ready": True},
-    "relaxation_tree": {"title": "Relaxation Tree", "script": "relaxation_tree.py", "ready": True},
     "balloon_pop": {"title": "Balloon Pop!", "script": "balloon_pop.py", "ready": True},
+    "flappy_bird": {"title": "Flappy Bird", "script": "flappy_bird.py", "ready": True},
+    "relaxation_tree": {"title": "Relaxation Tree", "script": "relaxation_tree.py", "ready": True},
+    "racecar": {"title": "Racecar", "script": "racecar.py", "ready": True},
     "simon": {"title": "Simon", "script": "simon.py", "ready": False},
 }
 
