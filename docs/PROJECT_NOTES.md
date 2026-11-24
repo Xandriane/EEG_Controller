@@ -17,12 +17,11 @@ A BrainBit 2 headband streams four channels (O1, O2, T3, T4) to a laptop. From t
 
 ```
 BrainBit 2 headband
-   |  (neurosdk SDK)
-   v
-data-collection/eeg_app_bridge.py      "EEG app": reads the headband, filters, runs the artifact check
-   |  websocket  ws://127.0.0.1:8001/ws/app
+   |  (neurosdk SDK, Bluetooth)
    v
 backend/  (FastAPI, uvicorn, port 8001)
+   |-- brainbit/             reads the headband, filters, runs the artifact check and the Emotions library
+   |-- controllers/headset_service.py   the headset service: sends the headband's data on, takes its commands
    |-- /ws/stream  -> browsers (dashboard)
    |-- /ws/games   -> pygame games
    |-- REST: /status, /session/*, /headset/*, /mental/calibrate(/cancel), /games
@@ -31,13 +30,15 @@ frontend/  (static files, served on port 8000)   dashboard, contact check, games
 games/     (pygame programs, started by the backend with --eeg)
 ```
 
-Messages from the bridge to the backend are JSON with a `type` and a `payload`. The main types are `headset_status`, `headset_mode`, `signal_quality`, `eeg_samples`, `resistance`, `mental_state`, `artifact_event`, `battery`, `activity_log` and `error`. The backend forwards them to browsers, and the games receive `artifact_event` and `levels`.
+The headset service (`backend/controllers/headset_service.py`) runs as a background task in the backend. It sends the headband's data to the handlers in the same class, which check each value, update the headset model, and pass it on to browsers and games. The message types are `headset_status`, `headset_mode`, `signal_quality`, `eeg_samples`, `resistance`, `mental_state`, `artifact_event`, `battery`, `activity_log` and `error`. The games receive `artifact_event` and `levels`.
+
+Before the merge, the headset ran in a separate bridge process (`data-collection/eeg_app_bridge.py`) that talked to the backend over a websocket. It was merged into the backend, and the fake test tools that fed that websocket were removed.
 
 ### Files
 
 | Area | Files |
 |---|---|
-| Headset bridge | `data-collection/eeg_app_bridge.py` |
+| Headset | `backend/brainbit/*.py` (driver, signal processing, Emotions library, raw recording), `backend/controllers/headset_service.py` |
 | Backend | `backend/main.py`, `backend/controllers/*.py`, `backend/models/*.py`, `backend/views/frontend_messages.py` |
 | Dashboard | `frontend/index.html`, `frontend/js/*.js` (`hardware.js` receives messages, `store.js` holds state, `mental.js` is the focus card), `frontend/css/*.css` |
 | Games | `games/controls.py` (button input, the EEG client, window scaling), `games/*.py` (one file per game) |
@@ -49,11 +50,10 @@ Dependencies: `requirements.txt` (fastapi, uvicorn, pygame, websockets), plus `p
 
 Start in this order:
 
-1. Backend: `cd backend && uvicorn main:app --host 127.0.0.1 --port 8001`
+1. Backend: `cd backend && uvicorn main:app --host 127.0.0.1 --port 8001`. The headset connects from inside the backend. Options, set as environment variables: `EEG_HEADSET=off` runs without a headband, and `EEG_RECORD_RAW=1` saves the raw input to `data-collection/raw_recordings/` for offline replay (this replaces the old `--record-raw` flag of the bridge).
 2. Frontend: `cd frontend && python3 -m http.server 8000`, then open `http://127.0.0.1:8000`.
-3. Bridge: `python data-collection/eeg_app_bridge.py`. Optional: add `--record-raw` to save the raw input to `data-collection/raw_recordings/` for offline replay.
-4. Electrode Contact Quality page: wait for all four electrodes to show good or fair, then press Continue to dashboard. That starts the signal.
-5. Dashboard: press Calibrate for the focus card. Sit still with eyes open for about 35 seconds.
+3. Electrode Contact Quality page: wait for all four electrodes to show good or fair, then press Continue to dashboard. That starts the signal.
+4. Dashboard: press Calibrate for the focus card. Sit still with eyes open for about 35 seconds.
 
 The backend only accepts browser and game connections from this computer.
 
@@ -65,7 +65,7 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Contact check.** Resistance is measured first, and the signal only starts after the person presses Continue. The electrode labels follow the SDK's order, `SDK_CHANNEL_ORDER = ["O2", "T3", "T4", "O1"]`, found by touch testing. Resistance under about 500 kΩ shows good, under 1 MΩ fair, and above that poor.
 
-**Channel signal labels.** The bridge still labels each channel good, noisy or flat, but the dashboard no longer shows them. Noisy follows the artifact threshold, so the label turned amber whenever the artifact detector fired. That made it a poor signal-quality indicator. Electrode contact is the resistance measured on the Electrode Contact Quality page, which is only measured in contact mode. The battery is shown in the header.
+**Channel signal labels.** The headset service still labels each channel good, noisy or flat, but the dashboard no longer shows them. Noisy follows the artifact threshold, so the label turned amber whenever the artifact detector fired. That made it a poor signal-quality indicator. Electrode contact is the resistance measured on the Electrode Contact Quality page, which is only measured in contact mode. The battery is shown in the header.
 
 **Artifact Detector.** The artifact light is in the header, next to an "Artifact Detector" pill. It lights amber while the headset reports an artifact. The artifact pill is the leftmost item on the header's right side. The Active Command card has been removed.
 
@@ -73,7 +73,7 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Recording.** The header has a Start recording button to the left of Light mode. It needs a connected headset. Stop recording ends the session and opens a dialog: Keep saves it, and Discard throws it away. Closing the dialog leaves the recording pending, and the button then reads Review recording. A saved recording is a CSV file in `data-collection/raw_recordings/` named `session_<time>.csv`, with columns `time_s,O1,O2,T3,T4`. The values are the filtered microvolts the chart shows, at 250 Hz, with time taken from the sample count. It does not include artifact flags, focus values or raw unfiltered samples. This is a different layout from the `--record-raw` files, which hold volts before filtering.
 
-**Disconnect.** The bridge watches for the headband going silent. In signal mode, 3 s without samples counts as lost (for example, a battery removed or the headband out of range). The bridge then closes its backend connection, which makes the backend report the headset as disconnected. It then scans for the headband again. The dashboard shows a dialog asking the user to reconnect, and its button goes to the Electrode Contact Quality page. The header's headset pill is red while the headset is disconnected. In contact mode, 1.5 s without a resistance reading counts as lost (`CONTACT_SILENT_SEC`). The SDK doesn't document how often it sends resistance readings, so this threshold is a guess, and a short one risks false losses if readings arrive less often than that. If the contact page flips to disconnected while the headset is still on, the threshold or the test needs changing. Neither mode has been tested on the headset yet. If the backend itself stops or restarts, the page checks `/status` every 2 s (`RETRY_MS` in `frontend/js/hardware.js`) and reconnects without a reload.
+**Disconnect.** The headset service watches for the headband going silent. In signal mode, 3 s without samples counts as lost (for example, a battery removed or the headband out of range). The headset service then drops the connection, which makes the backend report the headset as disconnected. It then scans for the headband again. The dashboard shows a dialog asking the user to reconnect, and its button goes to the Electrode Contact Quality page. The header's headset pill is red while the headset is disconnected. In contact mode, 1.5 s without a resistance reading counts as lost (`CONTACT_SILENT_SEC`). The SDK doesn't document how often it sends resistance readings, so this threshold is a guess, and a short one risks false losses if readings arrive less often than that. If the contact page flips to disconnected while the headset is still on, the threshold or the test needs changing. Neither mode has been tested on the headset yet. If the backend itself stops or restarts, the page checks `/status` every 2 s (`RETRY_MS` in `frontend/js/hardware.js`) and reconnects without a reload.
 
 **Artifact detector (for dashboard and games).** One detector, used by both. It looks at peak-to-peak amplitude over 0.25 s on the band-passed (1–40 Hz) signal. A window above 300 µV counts as an artifact. A new artifact is sent once, with a 0.3 s refractory period, and the artifact is held as active for 0.5 s after the signal clears. The 300 µV threshold was chosen by the user from testing. Earlier, a separate press detector was rejected in favour of this one.
 
@@ -113,7 +113,7 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Balloon Pop!** (`games/balloon_pop.py`). Attention blows the balloon up, and low attention lets it leak out slowly. Above 15% attention the balloon inflates, with the rate rising linearly from 0 at 15% to 25 size units per second at the cap. At 15% or below it deflates, and the rate rises linearly from 0 at 15% to 4 units per second at 0%. Max deflation is therefore about six times slower than max inflation. Inflation is capped at the peak of focus: attention above it inflates no faster than at the peak. The game levels already put a raw focus of 70 at 100 (`GAME_LEVEL_PEAK`), so the cap is `attention_cap = 100` on the game's scale. The raw focus of 70 is the peak, so the cap matches the peak of focus. It pops at size 100, and the game counts pops. During an artifact it keeps the last known attention. A blink starts the game and restarts it after a pop, with blinks ignored for the first second. The UP and DOWN arrow keys set attention at any time, for testing without the headset. While one is held, it overrides the headset reading.
 
-**Raw recording.** `--record-raw` writes the bridge's input (volts, before filtering) to a CSV in the same layout as the older recordings in `ML-pipeline/data/`, so a session can be replayed through the library exactly. The session recording in the app is not suitable for this: it stores the filtered microvolts shown on the chart, which the library never sees.
+**Raw recording.** `EEG_RECORD_RAW=1` (the old `--record-raw` flag) writes the headset's input (volts, before filtering) to a CSV in the same layout as the older recordings in `ML-pipeline/data/`, so a session can be replayed through the library exactly. The session recording in the app is not suitable for this: it stores the filtered microvolts shown on the chart, which the library never sees.
 
 ## 5. Calibration investigation (summary)
 
@@ -148,21 +148,21 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 - The root `README.md` is out of date. It still describes the prototype without a headset or calibration.
 - Simon is a rhythm game now. Its timing is tested with simulated blinks, not on the headset.
 - `ML-pipeline/data/` contains recordings from other people. Treat them as untrusted and don't commit them.
-- The bridge's `--record-raw` files are about 1.5 MB per minute.
+- The raw files from `EEG_RECORD_RAW=1` are about 1.5 MB per minute.
 
 ## 7. Constants to check when tuning
 
 | Constant | Where | Current value |
 |---|---|---|
-| `ARTIFACT_UV` | bridge | 300 µV |
-| `CALIBRATION_SEC` | bridge | 30 |
-| `LIBRARY_INPUT_GAIN` | bridge | 3.0 |
-| `spect_art_by_totalp` | bridge (`make_emotions`) | True |
-| `skip_wins_after_artifact` | bridge (`make_emotions`) | 10 |
+| `ARTIFACT_UV` | headset service | 300 µV |
+| `CALIBRATION_SEC` | headset service | 30 |
+| `LIBRARY_INPUT_GAIN` | headset service | 3.0 |
+| `spect_art_by_totalp` | `brainbit/emotions_model.py` | True |
+| `skip_wins_after_artifact` | `brainbit/emotions_model.py` | 10 |
 | `GAME_LEVEL_PEAK` | backend (`eeg_app_controller.py`) | 70 |
 | `MAX_GROWTH_PER_SEC` | `relaxation_tree.py` | 3.0 |
 | Recording folder | `backend/controllers/session_controller.py` (`RECORDINGS_DIR`) | `data-collection/raw_recordings/` |
-| `flat` / `noisy` thresholds | bridge `channel_quality` | flat below 0.5 µV RMS; noisy above 300 µV peak-to-peak or 50 µV RMS |
+| `flat` / `noisy` thresholds | `brainbit/dsp.py` `channel_quality` | flat below 0.5 µV RMS; noisy above 300 µV peak-to-peak or 50 µV RMS |
 | `dead_zone` | `balloon_pop.py` | 0.15 (attention at or below this deflates) |
 | `attention_cap` | `balloon_pop.py` | 100 on the game scale (raw focus 70); inflation doesn't increase above it |
 | `inflate_rate` / `leak_rate` | `balloon_pop.py` | 25 / 4 (max size units per second, inflate / deflate) |

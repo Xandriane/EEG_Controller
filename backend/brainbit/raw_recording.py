@@ -9,7 +9,8 @@ Both are written to data-collection/raw_recordings/, which is git-ignored.
 import csv
 from pathlib import Path
 
-RAW_FOLDER: Path = Path(__file__).resolve().parent / "raw_recordings"
+# backend/brainbit/raw_recording.py -> the repo root is two folders up, and the recordings sit beside data-collection/
+RAW_FOLDER: Path = Path(__file__).resolve().parents[2] / "data-collection" / "raw_recordings"
 FIXED_COLUMNS: list[str] = ["time_s", "phase", "event", "pack", "marker"]   # same layout as ML-pipeline/data
 
 

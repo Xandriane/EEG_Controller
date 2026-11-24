@@ -4,8 +4,8 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
-from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
+from controllers.headset_service import HeadsetService
 from models.session import Session
 from views.frontend_messages import FrontendMessages
 
@@ -23,10 +23,10 @@ class SessionRuleError(Exception):
 class SessionController:
     """Handles the Start, Stop and Discard buttons. Save comes later, once we have the database."""
 
-    def __init__(self, session: Session, eeg_app_controller: EEGAppController,
+    def __init__(self, session: Session, headset_service: HeadsetService,
                  frontend_controller: FrontendController, frontend_messages: FrontendMessages):
         self.session: Session = session
-        self.eeg_app_controller: EEGAppController = eeg_app_controller
+        self.headset_service: HeadsetService = headset_service
         self.frontend_controller: FrontendController = frontend_controller
         self.frontend_messages: FrontendMessages = frontend_messages
 
@@ -35,11 +35,10 @@ class SessionController:
             raise SessionRuleError("A session is already running.")
         if self.session.has_unsaved_samples():
             raise SessionRuleError("The last session hasn't been discarded yet.")
-        if not self.eeg_app_controller.is_connected():
-            raise SessionRuleError("The EEG app isn't connected, so there's nothing to record.")
+        if not self.headset_service.is_connected():
+            raise SessionRuleError("The headset isn't connected, so there's nothing to record.")
 
         self.session.start_session(participant_id)
-        await self.eeg_app_controller.send_command_to_eeg_app("start")
         await self.tell_browsers("Session started.")
         return {"ok": True, "state": self.session.state.value}
 
@@ -48,8 +47,6 @@ class SessionController:
             raise SessionRuleError("There's no session running to stop.")
 
         self.session.stop_session()
-        if self.eeg_app_controller.is_connected():
-            await self.eeg_app_controller.send_command_to_eeg_app("stop")
         await self.tell_browsers(f"Session stopped with {len(self.session.recorded_samples):,} samples.")
         return {"ok": True, "state": self.session.state.value, "samples": len(self.session.recorded_samples)}
 

@@ -1,6 +1,6 @@
 /* Connection to the local backend (backend/main.py).
  *
- * When the backend is running and the EEG app is sending to it, the headset
+ * When the backend is running with the headset connected, the headset
  * status, electrode quality and EEG samples come from the BrainBit 2 headband.
  * When the backend is not running, no headset is available and the app shows
  * it as disconnected. Nothing is simulated.
@@ -176,16 +176,16 @@
     detect,
     isAvailable: () => available,
 
-    // The EEG app finds and connects to the headband on its own, so there is
-    // nothing to ask the backend here. The status updates when the EEG app reports it.
+    // The backend finds and connects to the headband on its own, so there is
+    // nothing to ask the backend here. The status updates when the headset connects.
     connect() {
-      store.log('system', 'The EEG app connects to the headset on its own. Start it and the status will update here.');
-      BCI.ui.toast('Start the EEG app to connect the headset.', 'info');
+      store.log('system', 'The backend connects to the headset on its own. Start the backend and the status will update here.');
+      BCI.ui.toast('Start the backend to connect the headset.', 'info');
     },
 
     disconnect() {
-      store.log('system', 'The EEG app controls the headset connection. Close the EEG app to disconnect it.');
-      BCI.ui.toast('Close the EEG app to disconnect the headset.', 'info');
+      store.log('system', 'The backend controls the headset connection. Stop the backend to disconnect it.');
+      BCI.ui.toast('Stop the backend to disconnect the headset.', 'info');
     },
 
     // Resolves true when the backend started a session, false when it refused.
@@ -206,7 +206,7 @@
     },
 
     // Leaves the electrode check and starts streaming the signal. Resolves true when the backend accepted it.
-    // The mode change itself arrives through the stream (headset_status), once the EEG app has switched.
+    // The mode change itself arrives through the stream (headset_status), once the headset has switched.
     startSignalStream() {
       return request('/headset/signal/start', 'POST')
         .then(() => true)

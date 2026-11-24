@@ -80,7 +80,7 @@
     if (!connected) {
       CONFIG.channels.forEach((name) => setLight(name, 'none', '—', 'Not connected'));
       setPill('Not connected', 'off');
-      refs.summary.textContent = 'Connect the headset (start the backend and the EEG app) to check electrode contact.';
+      refs.summary.textContent = 'Connect the headset (start the backend) to check electrode contact.';
       refs.continueBtn.textContent = 'Continue to dashboard';
       refs.continueBtn.disabled = true;
       refs.recheckBtn.hidden = true;

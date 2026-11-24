@@ -1,20 +1,38 @@
 # I used AI to help write this, but the planning was my own.
 
+import asyncio
+import os
 import re
+from contextlib import asynccontextmanager
 
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from controllers.eeg_app_controller import EEGAppController
 from controllers.frontend_controller import FrontendController
 from controllers.games_controller import GAMES, GamesController
+from controllers.headset_service import HeadsetService
 from controllers.session_controller import SessionController, SessionRuleError
 from models.headset import Headset
 from models.session import Session
 from views.frontend_messages import FrontendMessages
 
-app = FastAPI(title="EEG Controller Backend")
+# Switches. The headset is on unless EEG_HEADSET=off (use that to run the backend without a headband).
+# EEG_RECORD_RAW=1 writes every raw sample to data-collection/raw_recordings/ (the same as the old --record-raw).
+HEADSET_ON: bool = os.environ.get("EEG_HEADSET", "on") != "off"
+RECORD_RAW: bool = os.environ.get("EEG_RECORD_RAW") == "1"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # the headset runs in the background for as long as the backend does
+    headset_task = asyncio.create_task(headset_service.run()) if HEADSET_ON else None
+    yield
+    if headset_task is not None:
+        headset_task.cancel()
+
+
+app = FastAPI(title="EEG Controller Backend", lifespan=lifespan)
 
 # only pages running on the same computer as the backend (localhost, any port) can call it from a browser
 LOCAL_ADDRESS_PATTERN: str = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
@@ -34,9 +52,9 @@ session: Session = Session()
 headset: Headset = Headset()
 frontend_messages: FrontendMessages = FrontendMessages()
 frontend_controller: FrontendController = FrontendController()
-eeg_app_controller: EEGAppController = EEGAppController(session, headset, frontend_controller, frontend_messages)
+headset_service: HeadsetService = HeadsetService(session, headset, frontend_controller, frontend_messages, RECORD_RAW)
 session_controller: SessionController = SessionController(
-    session, eeg_app_controller, frontend_controller, frontend_messages)
+    session, headset_service, frontend_controller, frontend_messages)
 
 
 def is_local_page(origin: str | None) -> bool:
@@ -81,10 +99,10 @@ async def save_session():
 
 
 async def request_headset_mode(mode: str, command: str) -> dict:
-    # the EEG app does the switch and reports back with a headset_mode message
-    if not eeg_app_controller.is_connected():
-        raise SessionRuleError("The EEG app isn't connected, so the headset can't switch modes.")
-    await eeg_app_controller.send_command_to_eeg_app(command)
+    # the headset service does the switch and reports back with a headset_mode message
+    if not headset_service.is_connected():
+        raise SessionRuleError("The headset isn't connected, so it can't switch modes.")
+    await headset_service.command(command)
     return {"ok": True, "requested": mode}
 
 
@@ -105,20 +123,20 @@ async def start_signal_stream():
 @app.post("/mental/calibrate")
 async def calibrate_mental_state():
     # the dashboard's calibration button: the person sits still, eyes open, for a short time to set the baseline
-    if not eeg_app_controller.is_connected():
-        raise SessionRuleError("The EEG app isn't connected, so calibration can't start.")
+    if not headset_service.is_connected():
+        raise SessionRuleError("The headset isn't connected, so calibration can't start.")
     if headset.mode != "signal":
         raise SessionRuleError("Start the signal before calibrating.")
-    await eeg_app_controller.send_command_to_eeg_app("start_calibration")
+    await headset_service.command("start_calibration")
     return {"ok": True}
 
 
 @app.post("/mental/calibrate/cancel")
 async def cancel_mental_calibration():
     # stops a calibration in progress and drops any baseline, so the values stay hidden until the next calibration
-    if not eeg_app_controller.is_connected():
-        raise SessionRuleError("The EEG app isn't connected, so there's no calibration to cancel.")
-    await eeg_app_controller.send_command_to_eeg_app("cancel_calibration")
+    if not headset_service.is_connected():
+        raise SessionRuleError("The headset isn't connected, so there's no calibration to cancel.")
+    await headset_service.command("cancel_calibration")
     return {"ok": True}
 
 
@@ -163,22 +181,10 @@ async def stream_to_browsers(websocket: WebSocket):
     await frontend_controller.wait_for_browser_to_leave(websocket)
 
 
-@app.websocket("/ws/app")
-async def receive_from_eeg_app(websocket: WebSocket):
-    # the EEG app connects here to send its data. A Python script sends no origin,
-    # but if a web page tries to connect here it has one, and it gets turned away
-    if websocket.headers.get("origin") is not None:
-        await websocket.close(code=POLICY_VIOLATION_CODE)
-        return
-
-    await eeg_app_controller.accept_connection(websocket)
-    await eeg_app_controller.listen_for_data(websocket)
-
-
 @app.websocket("/ws/games")
 async def stream_to_games(websocket: WebSocket):
-    # games connect here to get artifact events. Like the EEG app, a game is a Python
-    # script and sends no origin, so a web page (which always has one) gets turned away
+    # games connect here to get artifact events. A game is a Python script and sends no origin,
+    # so a web page (which always has one) gets turned away
     if websocket.headers.get("origin") is not None:
         await websocket.close(code=POLICY_VIOLATION_CODE)
         return

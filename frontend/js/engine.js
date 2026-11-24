@@ -31,8 +31,8 @@
   function connect() {
     if (store.state.device.status !== 'disconnected') return;
     if (!BCI.hardware.isAvailable()) {
-      store.log('system', 'Cannot connect: start the backend and the EEG app first.');
-      BCI.ui.toast('Start the backend and the EEG app to connect the headset.', 'info');
+      store.log('system', 'Cannot connect: start the backend first.');
+      BCI.ui.toast('Start the backend to connect the headset.', 'info');
       return;
     }
     BCI.hardware.connect();
@@ -62,7 +62,7 @@
 
     store.set('controller', { running: true, startedAt: Date.now() });
     store.log('system', 'Recording started.');
-    // If the backend refuses (for example the EEG app is not running), go back to stopped.
+    // If the backend refuses (for example the headset is not connected), go back to stopped.
     BCI.hardware.startRecording().then((started) => {
       if (!started && store.state.controller.running) stopController('the backend could not start a session', false);
     });
