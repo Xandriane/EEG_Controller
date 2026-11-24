@@ -6,6 +6,8 @@ import sounds
 
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
+from controls import draw_calibration_popup
+
 pygame.init()
 sounds.init()
 
@@ -106,6 +108,7 @@ running = True
 running = True
 
 while running:
+    waiting_for_calibration = False
     dt = clock.get_time()   # ms since the last frame
 
     events = pygame.event.get()
@@ -144,6 +147,7 @@ while running:
         else:
             calm_level = 0.0
             status = "Calibrate on the dashboard to start the session"
+            waiting_for_calibration = True
     else:
         if keys[pygame.K_UP]:
             simulated_level = min(100.0, simulated_level + 1)
@@ -377,6 +381,8 @@ while running:
         screen.blit(end_text, (120, 250))
         screen.blit(restart_text, (535, 290))
 
+    if waiting_for_calibration:
+        draw_calibration_popup(screen, "Relaxation calibration needed", font, small_font)
     present()
     clock.tick(60)
 

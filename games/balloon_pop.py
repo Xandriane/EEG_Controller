@@ -6,6 +6,8 @@ import sounds
 
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
+from controls import draw_calibration_popup
+
 pygame.init()
 sounds.init()
 
@@ -90,6 +92,7 @@ def balloon_colour(t):
 
 
 while running:
+    waiting_for_calibration = False
 
     # -----------------------------
     # Event handling
@@ -146,6 +149,7 @@ while running:
         else:
             live = False
             status = "Calibrate on the dashboard to fill the balloon"
+            waiting_for_calibration = True
 
     else:
         status = "Keyboard test: UP/DOWN sets attention"
@@ -261,6 +265,8 @@ while running:
         screen.blit(pop_text, (center_x - pop_text.get_width() // 2, 250))
         screen.blit(restart_text, (center_x - restart_text.get_width() // 2, 290))
 
+    if waiting_for_calibration:
+        draw_calibration_popup(screen, "Attention calibration needed", font, small_font)
     present()
     clock.tick(60)
 

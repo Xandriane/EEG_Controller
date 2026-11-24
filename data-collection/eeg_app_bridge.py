@@ -70,6 +70,7 @@ MENTAL_EVERY_SEC = 0.5  # how often attention and relaxation are sent (signal mo
 CALIBRATION_SEC = 30    # length of the calibration: sit still, eyes open, think of nothing
 RECONNECT_SEC = 3       # wait before trying the backend again
 HEADBAND_SILENT_SEC = 3 # in signal mode, this long without samples means the headband has gone (battery out, out of range)
+CONTACT_SILENT_SEC = 1.5 # in contact mode, this long without a resistance reading means the headband has gone
 SCAN_SECONDS = 10       # same scan length as Continuous-Testing.py
 
 class HeadbandLost(Exception):
@@ -96,6 +97,7 @@ battery_percent = None  # headband battery level from the SDK callback, None unt
 battery_sent = None     # the last battery level sent to the backend
 emotions = None         # the Emotions library for this signal session (only in signal mode)
 last_sample_at = 0.0   # when the last signal sample arrived (monotonic seconds), to notice a lost headband
+last_resist_at = 0.0   # when the last resistance reading arrived (monotonic seconds), to notice a lost headband
 
 
 def log(text):
@@ -202,6 +204,8 @@ def resist_values(data):
 
 
 def on_resist(_sensor, data):
+    global last_resist_at
+    last_resist_at = time.monotonic()
     values, _layout = resist_values(data)
     with lock:
         latest_resist.clear()
@@ -292,7 +296,8 @@ def read_mental_state():
 
 def switch_to_contact():
     """Stops the signal and starts the resistance measurement."""
-    global mode, emotions
+    global mode, emotions, last_resist_at
+    last_resist_at = time.monotonic()   # start the silence timer from now
     with sensor_lock:
         if mode == MODE_CONTACT:
             return
@@ -332,7 +337,7 @@ def switch_to_signal():
 
 def connect_headband():
     """Scans until the headband is found, connects, and starts the contact check. Returns the sensor."""
-    global fs, history, sensor, mode, battery_percent, battery_sent
+    global fs, history, sensor, mode, battery_percent, battery_sent, last_resist_at
     scanner = Scanner([SensorFamily.LEBrainBit2])
     while True:
         log("Scanning for headband...")
@@ -345,6 +350,7 @@ def connect_headband():
         log("Headband not found. Make sure it is on and nearby. Trying again.")
 
     sensor = scanner.create_sensor(found[0])
+    last_resist_at = time.monotonic()   # start the silence timer from the connection
     fs = freq_to_hz(sensor.sampling_frequency)
     history = deque(maxlen=WINDOW_SEC * fs)
     log(f"Connected to {sensor.name} at {fs} Hz.")
@@ -386,6 +392,8 @@ async def send_samples_and_quality(ws):
         # in signal mode the samples arrive continuously, so a long silence means the headband has gone
         if mode == MODE_SIGNAL and time.monotonic() - last_sample_at > HEADBAND_SILENT_SEC:
             raise HeadbandLost(f"no samples for {HEADBAND_SILENT_SEC} s")
+        if mode == MODE_CONTACT and time.monotonic() - last_resist_at > CONTACT_SILENT_SEC:
+            raise HeadbandLost(f"no resistance readings for {CONTACT_SILENT_SEC} s")
 
         # the battery is sent in both modes, but only when the level changes
         if battery_percent is not None and battery_percent != battery_sent:

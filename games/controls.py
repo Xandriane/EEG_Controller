@@ -208,3 +208,32 @@ def present():
     _window.fill((0, 0, 0))
     _window.blit(scaled, ((window_w - size[0]) // 2, (window_h - size[1]) // 2))
     pygame.display.flip()
+
+# What the popup says. The same two lines suit every game that needs calibration.
+CALIBRATION_LINES = [
+    "Press Calibrate on the Focus card on the dashboard.",
+    "Then sit still with your eyes open for about 35 seconds.",
+]
+_shade_cache = {}
+
+
+def draw_calibration_popup(screen, title, title_font, text_font, lines=CALIBRATION_LINES):
+    """A box in the middle of the screen saying calibration is needed, over a dimmed game.
+    Draw it last, just before present()."""
+    size = screen.get_size()
+    if size not in _shade_cache:
+        shade = pygame.Surface(size, pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 150))
+        _shade_cache[size] = shade
+    screen.blit(_shade_cache[size], (0, 0))
+
+    box = pygame.Rect(0, 0, 640, 230)
+    box.center = screen.get_rect().center
+    pygame.draw.rect(screen, (30, 30, 45), box, border_radius=14)
+    pygame.draw.rect(screen, (255, 200, 60), box, 4, border_radius=14)
+
+    heading = title_font.render(title, True, (255, 200, 60))
+    screen.blit(heading, heading.get_rect(center=(box.centerx, box.top + 42)))
+    for i, line in enumerate(lines):
+        text = text_font.render(line, True, (240, 240, 240))
+        screen.blit(text, text.get_rect(center=(box.centerx, box.top + 100 + i * 34)))

@@ -17,6 +17,8 @@ FILES = {
     "start": "start.wav",
     "pop": "pop.wav",
     "jump": "jump.wav",
+    "metronome": "metronome.mp3",
+    "ding": "ding.mp3",
     "flappy_crash": "flappy_crash.wav",
     "balloon_inflate": "balloon_inflate.mp3",
     "balloon_deflate": "balloon_deflate.mp3",
@@ -54,23 +56,25 @@ def _load(name):
     return _cache[name]
 
 
-def play(name):
-    """Plays a named sound once: "start" or "pop". A second call starts a second copy alongside the first."""
+def play(name, volume=1.0):
+    """Plays a named sound once, at a volume from 0.0 to 1.0. A second call starts a second copy alongside the first."""
     if not _enabled:
         return
     sound = _load(name)
     if sound is not None:
+        sound.set_volume(max(0.0, min(1.0, volume)))
         sound.play()
 
 
-def play_music(filename):
-    """Loops a music file in the background (mp3 or wav) until stop_music(). Sound effects still play over it."""
+def play_music(filename, loops=-1):
+    """Plays a music file in the background (mp3 or wav). loops=-1 repeats until stop_music(); loops=0 plays it once.
+    Sound effects still play over it."""
     if not _enabled:
         return
     path = AUDIO_DIR / filename
     try:
         pygame.mixer.music.load(str(path))
-        pygame.mixer.music.play(loops=-1)
+        pygame.mixer.music.play(loops=loops)
     except (OSError, pygame.error) as error:
         print(f"Could not play the music {path}: {error}. The game will carry on without it.", flush=True)
 
@@ -135,3 +139,8 @@ def stop_noise():
     if _noise_channel is not None:
         _noise_channel.stop()
         _noise_channel = None
+
+
+def music_busy():
+    """True while background music is still playing, so a game can wait for a clip to finish before the next one."""
+    return _enabled and pygame.mixer.music.get_busy()
