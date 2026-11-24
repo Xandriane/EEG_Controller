@@ -22,10 +22,11 @@ MEASURE_MS = 2000        # one bar, at 120 BPM in 4/4
 BEAT_MS = 500            # one beat: the metronome, and the count-in
 COUNT_IN_MS = 4 * BEAT_MS  # the count of four before Simon, and before you
 SLOT_MS = 250            # the smallest slot a note can sit on (an eighth note)
+MIN_NOTE_GAP_MS = 500   # notes are at least this far apart, so each one can be blinked on its own
 TOLERANCE_MS = 150       # how close a blink has to be to its note to count at all
 PRE_BLINK_MS = 75       # a blink up to this much before the measure begins still counts (half the valid window)
 POPUP_MS = 600          # how long a timing label stays above the notes before it fades
-DING_WINDOW_MS = 75      # a counted blink within this much of its note rings the ding
+DING_WINDOW_MS = 100    # a counted blink within this much of its note rings the ding (up to okay)
 # points by how close a counted blink is to its note: (within this many ms, points)
 POINT_TIERS = [(25, 50), (75, 40), (100, 30), (150, 20)]   # perfect, good, okay, bad
 TIER_NAMES = ["perfect", "good", "okay", "bad"]
@@ -67,12 +68,14 @@ def points_for(gap):
 
 def make_pattern(level):
     """The notes for a round: 1 note in round 1, 2 in round 2, then one more every two rounds, up to 12.
-    Six notes or fewer fit one bar."""
+    Notes are at least MIN_NOTE_GAP_MS apart. The bar grows to fit the notes: one bar holds up to four."""
     notes = min(1 + (level + 1) // 2, 12)
-    measures = 1 if notes <= 6 else 2
+    gap = MIN_NOTE_GAP_MS // SLOT_MS
+    measures = math.ceil(notes * gap / 8)
     slots = 8 * measures
-    onsets = sorted(random.sample(range(slots), notes))
-    return [slot * SLOT_MS for slot in onsets], measures * MEASURE_MS
+    picks = sorted(random.sample(range(slots - (notes - 1) * (gap - 1)), notes))
+    onsets = [(pick + i * (gap - 1)) * SLOT_MS for i, pick in enumerate(picks)]
+    return onsets, measures * MEASURE_MS
 
 
 class Game:
@@ -92,6 +95,7 @@ class Game:
         self.level = 0               # rounds played
         self.score = 0               # running score, from the points for each counted blink
         self.pass_points = 0         # points scored in the current pass
+        self.strays = []             # blinks this pass that didn't count (the red misses)
         self.misses = 0              # notes missed so far (no counted blink within 150 ms)
         self.over_at = 0
         self.popups = []             # timing labels above the notes, fading out
@@ -118,6 +122,7 @@ class Game:
             self.loop_start = now + COUNT_IN_MS
             self.matched = set()
             self.pass_points = 0
+            self.strays = []
         self.hits = []
         self.hit_ok = {}
 
@@ -139,6 +144,8 @@ class Game:
                 best = (gap, i)
         if best is None:
             self.hit_ok[now] = False
+            self.strays.append(now)
+            self.misses += 1       # a red miss counts at once
             self.popups.append({"text": "miss", "x": self.x_at(now - self.loop_start), "born": now, "colour": MISS})
         else:
             gap, index = best
@@ -154,12 +161,18 @@ class Game:
                 sounds.play("ding", HIT_VOLUME)
 
     def judge(self, now):
-        """One pass ends. Notes with no counted blink are misses. Five misses end the game."""
+        """One pass ends. Each red miss cancels the unmatched note closest to it. The notes left over are misses.
+        Five misses end the game."""
+        unmatched = [i for i in range(len(self.notes)) if i not in self.matched]
+        for stray in self.strays:
+            if not unmatched:
+                break
+            nearest = min(unmatched, key=lambda i: abs(stray - (self.loop_start + self.notes[i])))
+            unmatched.remove(nearest)
+        for i in unmatched:
+            self.popups.append({"text": "miss", "x": self.x_at(self.notes[i]), "born": now, "colour": MISS})
         correct = len(self.matched)
-        self.misses += len(self.notes) - correct
-        for i, onset in enumerate(self.notes):
-            if i not in self.matched:
-                self.popups.append({"text": "miss", "x": self.x_at(onset), "born": now, "colour": MISS})
+        self.misses += len(unmatched)   # the notes left over (the red misses were counted when they happened)
         self.verdict = f"{correct} of {len(self.notes)} notes   +{self.pass_points}"
         if self.misses >= MAX_MISSES:
             self.state = "over"
@@ -194,6 +207,10 @@ class Game:
                 self.start_count(self.demo_start + self.length, "play")
         elif self.state == "play":
             self.tick_metronome(now)
+            if self.misses >= MAX_MISSES:
+                self.state = "over"
+                self.over_at = now
+                return
             if tapped and now <= self.loop_start + self.length + TOLERANCE_MS:
                 self.register_blink(now)
             if now >= self.loop_start + self.length + TOLERANCE_MS:

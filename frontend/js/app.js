@@ -41,6 +41,9 @@
     device.className = `pill pill--${deviceTone}`;
     device.querySelector('span:last-child').textContent = deviceText;
 
+    // artifact light: lit amber while the headset reports an artifact
+    $('[data-artifact-light]').classList.toggle('is-on', !!state.artifact.active);
+
     // Record button: start a recording, stop it, then keep or discard it
     const record = $('[data-record-btn]');
     const { controller } = state;
