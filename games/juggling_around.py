@@ -33,6 +33,7 @@ button = EEGArtifactButton(eeg) if eeg is not None else SpacebarButton()
 clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 36)
 small_font = pygame.font.SysFont(None, 24)
+start_font = pygame.font.SysFont(None, 72)   # the big "Blink to start" prompt
 
 # -----------------------------
 # Juggling rules
@@ -257,6 +258,18 @@ def draw_background():
     draw_fringe([(x, 42) for x in range(8, WIDTH, 16)], 14)
 
 
+def draw_outlined_text(surface, text, text_font, center_x, top_y, colour):
+    """Text with a dark border and a drop shadow, so it reads over any background."""
+    body = text_font.render(text, True, colour)
+    border = text_font.render(text, True, (20, 12, 30))
+    x = center_x - body.get_width() // 2
+    # the border: the dark copy drawn around the text, then the shadow down and to the right, then the text on top
+    for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, -2), (-2, 2), (2, 2)):
+        surface.blit(border, (x + dx, top_y + dy))
+    surface.blit(border, (x + 5, top_y + 5))
+    surface.blit(body, (x, top_y))
+
+
 def draw_clown():
     skin = (255, 235, 210)
     # body, with a bit of a costume
@@ -468,7 +481,9 @@ while running:
     screen.blit(balls_text, (30, 25))
 
     if balls >= MAX_BALLS:
-        target_text = small_font.render("You are juggling all 7 balls! Blink or press R to start again.", True, HUD)
+        # the restart prompt appears once the restart guard has passed, so it isn't shown during the victory
+        prompt = " Blink or press R to start again." if pygame.time.get_ticks() - ended_at > restart_guard_ms else ""
+        target_text = small_font.render("You are juggling all 7 balls!" + prompt, True, HUD)
     else:
         low, high = range_for(balls + 1)
         target_text = small_font.render(
@@ -484,8 +499,7 @@ while running:
         draw_attention_bar(low, high)
 
     if not started:
-        prompt = font.render("Blink to start", True, HUD)
-        screen.blit(prompt, (WIDTH // 2 - prompt.get_width() // 2, 130))
+        draw_outlined_text(screen, "Blink to start", start_font, WIDTH // 2, 200, HUD)
 
     if waiting_for_calibration:
         draw_calibration_popup(screen, "Attention calibration needed", font, small_font)

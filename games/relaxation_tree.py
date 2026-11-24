@@ -375,14 +375,15 @@ while running:
         average = level_total / level_frames if level_frames else 0
         message = "Tree Fully Grown!" if won else "Session complete"
         end_text = font.render(f"{message}. Average relaxation {average:.0f}%", True, (40, 40, 40))
-        restart_text = small_font.render(
-            "Blink or press R to start a new session",
-            True,
-            (60, 60, 60)
-        )
-
         screen.blit(end_text, (120, 250))
-        screen.blit(restart_text, (535, 290))
+        # the prompt appears once the restart guard has passed
+        if pygame.time.get_ticks() - ended_at > restart_guard_ms:
+            restart_text = small_font.render(
+                "Blink or press R to start a new session",
+                True,
+                (60, 60, 60)
+            )
+            screen.blit(restart_text, (535, 290))
 
     if waiting_for_calibration:
         draw_calibration_popup(screen, "Relaxation calibration needed", font, small_font)

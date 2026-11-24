@@ -240,7 +240,9 @@ class Game:
             self.draw_text("Game over", HEIGHT // 2 - 70)
             self.draw_text(f"Score {self.score}   Best {self.best}", HEIGHT // 2 - 35, self.small_font)
             self.draw_text(f"Stars {self.stars_collected}   Best stars {self.best_stars}", HEIGHT // 2 - 5, self.small_font)
-            self.draw_text("Blink to restart", HEIGHT // 2 + 30, self.small_font)
+            # the prompt appears once the restart guard has passed
+            if pygame.time.get_ticks() - self.crashed_at > RESTART_GUARD_MS:
+                self.draw_text("Blink to restart", HEIGHT // 2 + 30, self.small_font)
         present()
 
     # Method to run game 

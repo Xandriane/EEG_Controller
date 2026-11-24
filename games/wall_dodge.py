@@ -290,7 +290,9 @@ class Game:
         elif self.state == "over":
             self.draw_text("DEREZZED", HEIGHT // 2 - 130, color=(255, 80, 80))
             self.draw_text(f"Walls cleared {self.passed}   Best {self.best}", HEIGHT // 2 - 85, self.small_font)
-            self.draw_text("Blink to restart", HEIGHT // 2 - 55, self.small_font, ORANGE)
+            # the prompt appears once the restart delay has passed
+            if self.over_timer >= RESTART_DELAY:
+                self.draw_text("Blink to restart", HEIGHT // 2 - 55, self.small_font, ORANGE)
         present()
 
     def run(self):

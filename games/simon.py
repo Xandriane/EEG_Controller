@@ -279,7 +279,9 @@ class Game:
         if self.state == "over":
             self.draw_text("Game over", HEIGHT // 2 - 60)
             self.draw_text(f"Score {self.score}   Rounds {self.level}", HEIGHT // 2 - 10, self.small_font)
-            self.draw_text("Blink to restart", HEIGHT // 2 + 30, self.small_font)
+            # the prompt appears once the restart guard has passed
+            if pygame.time.get_ticks() - self.over_at > RESTART_GUARD_MS:
+                self.draw_text("Blink to restart", HEIGHT // 2 + 30, self.small_font)
             present()
             return
         if self.state == "ready":

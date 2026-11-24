@@ -261,9 +261,11 @@ while running:
 
     elif game_over:
         pop_text = font.render("POP!", True, (255, 255, 255))
-        restart_text = small_font.render("Blink or press R to start again", True, (255, 255, 255))
         screen.blit(pop_text, (center_x - pop_text.get_width() // 2, 250))
-        screen.blit(restart_text, (center_x - restart_text.get_width() // 2, 290))
+        # the prompt appears once the restart guard has passed
+        if pygame.time.get_ticks() - popped_at > restart_guard_ms:
+            restart_text = small_font.render("Blink or press R to start again", True, (255, 255, 255))
+            screen.blit(restart_text, (center_x - restart_text.get_width() // 2, 290))
 
     if waiting_for_calibration:
         draw_calibration_popup(screen, "Attention calibration needed", font, small_font)
