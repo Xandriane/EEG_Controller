@@ -1,6 +1,6 @@
 # Pinned from the working .venv (Python 3.13.2 on macOS).
 # Set up: /opt/homebrew/opt/python@3.13/bin/python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt
-# Backend and games: fastapi, uvicorn, websockets, pygame. Headset: pyneurosdk2, pyem_st_artifacts.
+# Backend (including the headset): fastapi, uvicorn, websockets, numpy, pyneurosdk2, pyem_st_artifacts. Games: pygame.
 # The ML-pipeline scripts also use pandas, scikit-learn, scipy and matplotlib.
 annotated-doc==0.0.6
 annotated-types==0.8.0

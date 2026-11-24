@@ -1,6 +1,6 @@
 # EEG Controller: project notes
 
-Working notes for the BrainBit 2 controller. This is a draft written mid-development (last updated 2026-11-20). The numbers in it come from limited testing, and the decisions can change.
+Working notes for the BrainBit 2 controller. This is a draft written mid-development (last updated 2026-11-24). The numbers in it come from limited testing, and the decisions can change.
 
 ## 1. What the system does
 
@@ -42,11 +42,11 @@ Before the merge, the headset ran in a separate bridge process (`data-collection
 | Backend | `backend/main.py`, `backend/controllers/*.py`, `backend/models/*.py`, `backend/views/frontend_messages.py` |
 | Dashboard | `frontend/index.html`, `frontend/js/*.js` (`hardware.js` receives messages, `store.js` holds state, `mental.js` is the focus card), `frontend/css/*.css` |
 | Games | `games/controls.py` (button input, the EEG client, window scaling), `games/*.py` (one file per game) |
-| Reference | `ML-pipeline/` (earlier recordings and analysis, not tracked; see section 9) |
+| Reference | `ML-pipeline/` (analysis scripts, tracked; its `data/` folder holds earlier recordings and is git-ignored; see section 9) |
 
 ## 3. Running it
 
-Dependencies: `requirements.txt` (fastapi, uvicorn, pygame, websockets), plus `pyneurosdk2` (BrainBit SDK, 1.0.15 in our environment) and `pyem-st-artifacts` (Emotions library, 1.0.8 in our environment).
+Dependencies: install `requirements.txt` at the repo root. It pins fastapi, uvicorn, websockets, numpy and pygame, and the headset packages: `pyneurosdk2` (BrainBit SDK, 1.0.15) and `pyem_st_artifacts` (Emotions library, 1.0.8).
 
 Start in this order:
 
@@ -69,11 +69,11 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Artifact Detector.** The artifact light is in the header, next to an "Artifact Detector" pill. It lights amber while the headset reports an artifact. The artifact pill is the leftmost item on the header's right side. The Active Command card has been removed.
 
-**Dashboard layout.** The dashboard has the live EEG chart with the channel signal strip, the focus card, and the Activity log at the bottom. These were removed: the headset card (its battery is in the header), the Controller card, the header's Controller pill, the Setup Progress checklist, the Classification and Prediction confidence cards, the Command Mapping and Calibration pages and the dashboard's Calibrate button. The classifier pieces could not work without a classifier, and the focus calibration on the Focus card covers calibration. The EEG app connects the headset on its own, so there is no Connect button.
+**Dashboard layout.** The dashboard has the live EEG chart with the channel signal strip, the focus card, and the Activity log at the bottom. These were removed: the headset card (its battery is in the header), the Controller card, the header's Controller pill, the Setup Progress checklist, the Classification and Prediction confidence cards, the Command Mapping and Calibration pages and the dashboard's Calibrate button. The classifier pieces could not work without a classifier, and the focus calibration on the Focus card covers calibration. The backend connects the headset on its own, so there is no Connect button.
 
 **Recording.** The header has a Start recording button to the left of Light mode. It needs a connected headset. Stop recording ends the session and opens a dialog: Keep saves it, and Discard throws it away. Closing the dialog leaves the recording pending, and the button then reads Review recording. A saved recording is a CSV file in `data-collection/raw_recordings/` named `session_<time>.csv`, with columns `time_s,O1,O2,T3,T4`. The values are the filtered microvolts the chart shows, at 250 Hz, with time taken from the sample count. It does not include artifact flags, focus values or raw unfiltered samples. This is a different layout from the `--record-raw` files, which hold volts before filtering.
 
-**Disconnect.** The headset service watches for the headband going silent. In signal mode, 3 s without samples counts as lost (for example, a battery removed or the headband out of range). The headset service then drops the connection, which makes the backend report the headset as disconnected. It then scans for the headband again. The dashboard shows a dialog asking the user to reconnect, and its button goes to the Electrode Contact Quality page. The header's headset pill is red while the headset is disconnected. In contact mode, 1.5 s without a resistance reading counts as lost (`CONTACT_SILENT_SEC`). The SDK doesn't document how often it sends resistance readings, so this threshold is a guess, and a short one risks false losses if readings arrive less often than that. If the contact page flips to disconnected while the headset is still on, the threshold or the test needs changing. Neither mode has been tested on the headset yet. If the backend itself stops or restarts, the page checks `/status` every 2 s (`RETRY_MS` in `frontend/js/hardware.js`) and reconnects without a reload.
+**Disconnect.** The headset service watches for the headband going silent. In signal mode, 3 s without samples counts as lost (for example, a battery removed or the headband out of range). The headset service then marks the headset as disconnected, which the dashboard shows, and scans for the headband again. The dashboard shows a dialog asking the user to reconnect, and its button goes to the Electrode Contact Quality page. The header's headset pill is red while the headset is disconnected. In contact mode, 1.5 s without a resistance reading counts as lost (`CONTACT_SILENT_SEC`). The SDK doesn't document how often it sends resistance readings, so this threshold is a guess, and a short one risks false losses if readings arrive less often than that. If the contact page flips to disconnected while the headset is still on, the threshold or the test needs changing. Neither mode has been tested on the headset yet. If the backend itself stops or restarts, the page checks `/status` every 2 s (`RETRY_MS` in `frontend/js/hardware.js`) and reconnects without a reload.
 
 **Artifact detector (for dashboard and games).** One detector, used by both. It looks at peak-to-peak amplitude over 0.25 s on the band-passed (1–40 Hz) signal. A window above 300 µV counts as an artifact. A new artifact is sent once, with a 0.3 s refractory period, and the artifact is held as active for 0.5 s after the signal clears. The 300 µV threshold was chosen by the user from testing. Earlier, a separate press detector was rejected in favour of this one.
 
@@ -109,9 +109,9 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 **Dashboard focus card.** Attention, relaxation and the band shares are hidden until calibration finishes. Recalibrating resets the progress to zero, and Cancel drops the baseline. The trend chart holds only values from a finished calibration.
 
-**Relaxation Tree.** Twelve background trees, placed once with a fixed seed, fill the space either side of the main tree. Eight taller trees, up to 255 px (50% taller than the tallest of the twelve), stand further back and are drawn first. The tree grows at a rate set by relative relaxation (0% stands still, 100% grows at the maximum rate, about 33 s to full height). It never shrinks. It starts on a blink. After a session ends, a blink (or R) starts a new one, once a 2 s guard has passed. It keeps growing from the last known relaxation during an artifact. A session lasts 60 s of active time or ends when the tree is fully grown.
+**Relaxation Tree.** Twelve background trees, placed once with a fixed seed, fill the space either side of the main tree. Eight taller trees, up to 255 px (50% taller than the tallest of the twelve), stand further back and are drawn first. The tree grows at a rate set by relative relaxation (0% stands still, 100% grows at the maximum rate, about 33 s to full height). It never shrinks. It starts on a blink. After a session ends, a blink (or R) starts a new one, once a 2 s guard has passed. R restarts at any time, mid-session as well, and goes back to the blink prompt. It keeps growing from the last known relaxation during an artifact. A session lasts 60 s of active time or ends when the tree is fully grown.
 
-**Balloon Pop!** (`games/balloon_pop.py`). Attention blows the balloon up, and low attention lets it leak out slowly. Above 15% attention the balloon inflates, with the rate rising linearly from 0 at 15% to 25 size units per second at the cap. At 15% or below it deflates, and the rate rises linearly from 0 at 15% to 4 units per second at 0%. Max deflation is therefore about six times slower than max inflation. Inflation is capped at the peak of focus: attention above it inflates no faster than at the peak. The game levels already put a raw focus of 70 at 100 (`GAME_LEVEL_PEAK`), so the cap is `attention_cap = 100` on the game's scale. The raw focus of 70 is the peak, so the cap matches the peak of focus. It pops at size 100, and the game counts pops. During an artifact it keeps the last known attention. A blink starts the game and restarts it after a pop, with blinks ignored for the first second. The UP and DOWN arrow keys set attention at any time, for testing without the headset. While one is held, it overrides the headset reading.
+**Balloon Pop!** (`games/balloon_pop.py`). Attention blows the balloon up, and low attention lets it leak out slowly. Above 15% attention the balloon inflates, with the rate rising linearly from 0 at 15% to 25 size units per second at the cap. At 15% or below it deflates, and the rate rises linearly from 0 at 15% to 4 units per second at 0%. Max deflation is therefore about six times slower than max inflation. Inflation is capped at the peak of focus: attention above it inflates no faster than at the peak. The game levels already put a raw focus of 70 at 100 (`GAME_LEVEL_PEAK`), so the cap is `attention_cap = 100` on the game's scale. The raw focus of 70 is the peak, so the cap matches the peak of focus. It pops at size 100, and the game counts pops. During an artifact it keeps the last known attention. A blink starts the game and restarts it after a pop, with blinks ignored for 2 s after the pop (`restart_guard_ms`). The UP and DOWN arrow keys set attention at any time, for testing without the headset. While one is held, it overrides the headset reading.
 
 **Raw recording.** `EEG_RECORD_RAW=1` (the old `--record-raw` flag) writes the headset's input (volts, before filtering) to a CSV in the same layout as the older recordings in `ML-pipeline/data/`, so a session can be replayed through the library exactly. The session recording in the app is not suitable for this: it stores the filtered microvolts shown on the chart, which the library never sees.
 
@@ -145,7 +145,6 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 - Recordings contain only the filtered signal the chart shows. They have no artifact flags, focus values or raw samples, and the time column comes from the sample count.
 - Headband loss is detected only in signal mode, from the 3 s silence rule. It is tested with a simulated stream, not on the headset. The SDK's `sensorStateChanged` callback is not used.
 - The battery scaling is unverified.
-- The root `README.md` is out of date. It still describes the prototype without a headset or calibration.
 - Simon is a rhythm game now. Its timing is tested with simulated blinks, not on the headset.
 - `ML-pipeline/data/` contains recordings from other people. Treat them as untrusted and don't commit them.
 - The raw files from `EEG_RECORD_RAW=1` are about 1.5 MB per minute.
@@ -154,12 +153,12 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 | Constant | Where | Current value |
 |---|---|---|
-| `ARTIFACT_UV` | headset service | 300 µV |
-| `CALIBRATION_SEC` | headset service | 30 |
-| `LIBRARY_INPUT_GAIN` | headset service | 3.0 |
+| `ARTIFACT_UV` | `brainbit/dsp.py` | 300 µV |
+| `CALIBRATION_SEC` | `brainbit/emotions_model.py` | 30 |
+| `LIBRARY_INPUT_GAIN` | `brainbit/emotions_model.py` | 3.0 |
 | `spect_art_by_totalp` | `brainbit/emotions_model.py` | True |
 | `skip_wins_after_artifact` | `brainbit/emotions_model.py` | 10 |
-| `GAME_LEVEL_PEAK` | backend (`eeg_app_controller.py`) | 70 |
+| `GAME_LEVEL_PEAK` | `backend/controllers/headset_service.py` | 70 |
 | `MAX_GROWTH_PER_SEC` | `relaxation_tree.py` | 3.0 |
 | Recording folder | `backend/controllers/session_controller.py` (`RECORDINGS_DIR`) | `data-collection/raw_recordings/` |
 | `flat` / `noisy` thresholds | `brainbit/dsp.py` `channel_quality` | flat below 0.5 µV RMS; noisy above 300 µV peak-to-peak or 50 µV RMS |
@@ -176,4 +175,4 @@ Games: start from the Games page, or run `python games/<game>.py --eeg` from the
 
 ## 9. Data handling
 
-Recordings in `ML-pipeline/data/` and `data-collection/raw_recordings/` contain EEG data from people. Keep them out of version control. `.gitignore` covers `data-collection/*.csv` and `backend/data/`, but not `ML-pipeline/data/` or the `raw_recordings` subfolder, so check `git status` before committing.
+Recordings in `ML-pipeline/data/` and `data-collection/raw_recordings/` contain EEG data from people. Keep them out of version control. `.gitignore` covers `data-collection/*.csv`, `backend/data/`, `ML-pipeline/data/` and `data-collection/raw_recordings/`. Still check `git status` before committing.

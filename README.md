@@ -1,35 +1,47 @@
 # EEG_Controller
-For CS 472/Senior Design, EEG Controller describes a project that uses brain scans to then be turned into interpreted data for computer input. 
+For CS 472/Senior Design, EEG Controller describes a project that uses brain scans to then be turned into interpreted data for computer input.
 
-## UI Prototype
+The system uses a BrainBit 2 headband. It checks electrode contact, shows a live EEG signal and a focus and relaxation estimate, and drives a set of games with blinks and with attention or relaxation. Working notes, decisions and known limits are in [`docs/PROJECT_NOTES.md`](docs/PROJECT_NOTES.md).
 
-A dependency-free web prototype of the controller lives in `frontend/`.
+## Running it
 
-Open `frontend/index.html` in a browser, or serve the folder locally:
+Install the dependencies from the repo root:
 
 ```
-cd frontend && python3 -m http.server 8000
+pip install -r requirements.txt
 ```
 
-Screens:
-- **Dashboard**: headset connection and per-electrode signal quality, an overall signal quality indicator (Good/Fair/Poor with a strength meter, a poor-signal warning and a tooltip on how it affects classification), live 4-channel EEG chart (pause/resume), current classification with class probabilities, confidence meter with threshold, start/stop/calibrate controls, active command status and activity log.
-- **Command Mapping**: per-class command dropdowns, enable/disable toggles, confidence threshold, shared-command warnings, save, discard and reset (with confirmation). Saved settings persist in the browser.
-- **Calibration**: guided per-class workflow. It needs a classifier, which is not connected yet, so it cannot start.
-
-The UI shows no EEG data until the backend is running and the headset is connected. Nothing is simulated. There is no classifier yet, so no predictions or commands are produced, and nothing is sent to the computer's keyboard. Class names, commands and default mappings are defined in `frontend/js/config.js`.
-
-### Live headband mode
-
-With a BrainBit 2 headband, start the backend before opening the UI. The backend connects to the headband itself (it needs the headband on and nearby) and serves its data to the browser on `http://127.0.0.1:8001`. Set `EEG_HEADSET=off` to run without a headband.
+Start the backend. It connects to the headband itself, so the headband needs to be on and nearby:
 
 ```
 cd backend
 uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-Then open the UI as above. If the backend is running when the page loads, the dashboard uses the real headset:
-- **Connect / Disconnect**: the backend connects to the headband on its own, so these only show a reminder.
-- **Live EEG** and **Signal quality** come from the headband. Quality is a per-channel label (good, noisy or flat) from the backend.
-- **Start** begins a session in the backend. **Stop** ends it.
+Set `EEG_HEADSET=off` to run without a headband, and `EEG_RECORD_RAW=1` to save the raw input to `data-collection/raw_recordings/` for offline replay.
 
-There is no classifier yet, so predictions, confidence, calibration and command outcomes are not produced in live mode. If the backend is not running, the headset shows as disconnected.
+Serve the frontend in another terminal, then open the page in a browser:
+
+```
+cd frontend
+python3 -m http.server 8000
+```
+
+Open `http://127.0.0.1:8000`.
+
+## Screens
+
+- **Electrode Contact Quality**: measures the resistance at each electrode. A light turns green when the contact is good enough. Press **Continue to dashboard** once all four are good or fair. That starts the signal.
+- **Dashboard**: the live four-channel EEG chart, the focus and relaxation card (calibrate it first; it sits still with eyes open for about 35 seconds), and the activity log. The header has the artifact light, the recording button, the headset status and the battery.
+- **Games**: six games, each in its own window on this computer. A blink counts as the spacebar.
+
+Add `?dev` to the address (for example `http://127.0.0.1:8000/?dev`) to open every screen without a headset. Live EEG and calibration still need one.
+
+## Layout
+
+- `backend/`: the FastAPI backend. `brainbit/` talks to the headband, and `controllers/headset_service.py` sends its data on to the dashboard and the games.
+- `frontend/`: the dashboard, the contact check and the games page. Plain HTML, CSS and JavaScript, no build step.
+- `games/`: the pygame games. The backend starts them with `--eeg`.
+- `data-collection/`: older scripts, and the folder for saved recordings (git-ignored).
+- `ML-pipeline/`: analysis scripts for earlier recordings.
+- `docs/`: project notes.
