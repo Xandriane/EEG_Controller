@@ -42,7 +42,7 @@ JUGGLE_TOP_THRESHOLD = 75   # the threshold for the last ball. The others are sp
 HOLD_MS = 4000        # how long attention has to stay in range before the next ball
 
 # after the last ball, a blink is ignored for this long, so one artifact burst can't restart the game at once
-restart_guard_ms = 1000
+restart_guard_ms = 2000
 ended_at = 0
 
 # how fast the balls go round: cycles per second with no balls, and how much faster each ball makes it

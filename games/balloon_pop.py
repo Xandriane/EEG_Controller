@@ -58,7 +58,7 @@ inflate_sound_min_rate = 1.0
 attention_cap = 100
 
 # after a pop, a blink is ignored for this long, so one artifact burst can't restart the game at once
-restart_guard_ms = 1000
+restart_guard_ms = 2000
 popped_at = 0
 pop_burst_ms = 800
 

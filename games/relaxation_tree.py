@@ -40,7 +40,7 @@ game_over = False
 ended_at = 0               # when the session ended (ms), so a blink right after it doesn't restart the game
 
 # after a session ends, a blink is ignored for this long, so one artifact burst can't restart it at once
-restart_guard_ms = 1000
+restart_guard_ms = 2000
 
 # background trees, placed once so they stay put. They fill the empty space either side of the main tree.
 FOREST_QUIET_DB = -30     # how far below full volume the music sits at 0% relaxation
@@ -131,9 +131,12 @@ while running:
         if wants_quit([event]):   # window closed, or Escape
             running = False
 
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_r and game_over:
+        # R restarts at any time, mid-session or after it ends, and goes back to the blink prompt
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
             restart_game()
-            started = False   # back to the blink prompt
+            sounds.stop_music()
+            sounds.stop_noise()
+            started = False
 
     keys = pygame.key.get_pressed()
 

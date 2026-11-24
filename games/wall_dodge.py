@@ -42,7 +42,7 @@ CLOSE_CHANCE = 0.3  # chance a wall spawns right behind the previous one
 CLOSE_MIN, CLOSE_MAX = 1.1, 1.5
 SPAWN_Z = 60.0
 DODGE_TIME = 0.9  # seconds a dodge stays active
-RESTART_DELAY = 0.7  # ignore the button briefly after a crash
+RESTART_DELAY = 2.0  # ignore the button for 2 seconds after a crash
 # Pressing when the nearest wall is more than DODGE_TIME away is a misfire:
 # the button locks for MISFIRE_LOCK seconds, plus MISFIRE_STEP for each
 # consecutive misfire. Clearing a wall resets the streak.

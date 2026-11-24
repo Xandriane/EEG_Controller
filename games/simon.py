@@ -31,7 +31,7 @@ DING_WINDOW_MS = 100    # a counted blink within this much of its note rings the
 POINT_TIERS = [(25, 50), (75, 40), (100, 30), (150, 20)]   # perfect, good, okay, bad
 TIER_NAMES = ["perfect", "good", "okay", "bad"]
 MAX_MISSES = 5          # notes missed (no counted blink) before the game ends
-RESTART_GUARD_MS = 1000 # after a game over, a blink is ignored for this long
+RESTART_GUARD_MS = 2000 # after a game over, a blink is ignored for this long
 METRONOME_VOLUME = 0.2   # the metronome is quiet
 HIT_VOLUME = 1.0         # Simon's notes ring out loudest
 

@@ -204,7 +204,9 @@ def present():
     window_w, window_h = _window.get_size()
     scale = min(window_w / _canvas.get_width(), window_h / _canvas.get_height())
     size = (int(_canvas.get_width() * scale), int(_canvas.get_height() * scale))
-    scaled = pygame.transform.smoothscale(_canvas, size)
+    # Nearest-neighbour scaling keeps edges sharp. Smooth scaling blends moving edges differently on each frame
+    # when the scale is not a whole number (fullscreen), which shows up as shimmer on the pipes.
+    scaled = pygame.transform.scale(_canvas, size)
     _window.fill((0, 0, 0))
     _window.blit(scaled, ((window_w - size[0]) // 2, (window_h - size[1]) // 2))
     pygame.display.flip()
