@@ -24,62 +24,7 @@
   const refs = {};
   let chart = null;
   let paused = false;
-  let lastPredictionSeq = 0;
   let lastLogKey = '';
-
-  const retrigger = (el, className) => {
-    el.classList.remove(className);
-    void el.offsetWidth; // force reflow so the animation restarts
-    el.classList.add(className);
-  };
-
-  function renderPrediction(state) {
-    const p = state.prediction;
-    const { controller, settings } = state;
-    const cls = p ? BCI.classById(p.classId) : null;
-    const isNew = p && p.seq !== lastPredictionSeq;
-
-    // Active command card
-    const mapping = cls ? settings.mappings[cls.id] : null;
-    const command = mapping ? BCI.commandById(mapping.command) : null;
-    refs.mapText.textContent = cls
-      ? `${cls.label} → ${command.label}${mapping.enabled ? '' : ' (mapping disabled)'}`
-      : 'No command mapped yet';
-    refs.keycap.textContent = command ? command.icon : '·';
-
-    let outcome = { label: 'Idle', tone: 'off' };
-    let reason = 'No command yet. Connect the headset and start the controller.';
-    if (p) {
-      if (!controller.running) {
-        outcome = { label: 'Not executed', tone: 'off' };
-        reason = 'Controller stopped. Commands are not executed.';
-      } else {
-        outcome = {
-          executed: { label: 'Executed', tone: 'ok' },
-          suppressed: { label: 'Suppressed', tone: 'warn' },
-          skipped: { label: 'Not executed', tone: 'off' },
-        }[p.outcome];
-        reason = p.reason;
-      }
-    }
-    refs.outcome.textContent = outcome.label;
-    refs.outcome.className = `pill pill--${outcome.tone}`;
-    refs.outcomeReason.textContent = reason;
-    if (isNew && p.outcome === 'executed' && controller.running) retrigger(refs.keycap, 'is-pressed');
-
-    if (isNew) lastPredictionSeq = p.seq;
-  }
-
-  // Shows the headset's artifact state on the Active command card. Runs after renderPrediction,
-  // so while an artifact is on it replaces the mapping text, and when it ends the mapping text comes back.
-  function renderArtifact(state) {
-    const { artifact } = state;
-    if (artifact.active) refs.mapText.textContent = 'Artifact Detected';
-    refs.keycap.classList.toggle('is-artifact', !!artifact.active);
-    refs.artifactLine.textContent = artifact.at
-      ? `Last artifact started at ${timeOfDay(artifact.at)}.`
-      : 'No artifact detected yet.';
-  }
 
   function renderChartStatus(state) {
     const connected = state.device.status === 'connected';
@@ -109,8 +54,6 @@
   }
 
   function render(state) {
-    renderPrediction(state);
-    renderArtifact(state);
     renderChartStatus(state);
     renderLog(state);
   }
@@ -145,11 +88,6 @@
     refs.channelToggles = $$('[data-channel-toggle]', root);
 
 
-    refs.mapText = $('[data-map-text]', root);
-    refs.keycap = $('[data-keycap]', root);
-    refs.outcome = $('[data-outcome]', root);
-    refs.outcomeReason = $('[data-outcome-reason]', root);
-    refs.artifactLine = $('[data-artifact-line]', root);
 
     refs.logList = $('[data-log]', root);
 

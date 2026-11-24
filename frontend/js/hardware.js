@@ -131,13 +131,28 @@
     // Until the backend answers again, show the headset as disconnected.
     stream.onclose = () => {
       stream = null;
-      if (store.state.device.status === 'disconnected') return;
-      store.log('system', 'Lost connection to the backend. Start it again and reload the page.');
-      applyStatus({ status: 'disconnected', quality: [] });
+      available = false;
+      if (store.state.device.status !== 'disconnected') {
+        store.log('system', 'Lost connection to the backend. Trying again every 2 s.');
+        applyStatus({ status: 'disconnected', quality: [] });
+      }
+      scheduleRetry();
     };
   }
 
-  // Resolves true when the backend answers. Called once on page load.
+  // While the backend is missing, check again every few seconds, so the page reconnects without a reload.
+  const RETRY_MS = 2000;
+  let retryTimer = null;
+
+  function scheduleRetry() {
+    if (retryTimer !== null) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      detect();
+    }, RETRY_MS);
+  }
+
+  // Resolves true when the backend answers. Called on page load, and again by scheduleRetry() until it does.
   function detect() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), DETECT_TIMEOUT_MS);
@@ -146,7 +161,10 @@
       .catch(() => null)
       .finally(() => clearTimeout(timer))
       .then((snapshot) => {
-        if (!snapshot) return false;
+        if (!snapshot) {
+          scheduleRetry();
+          return false;
+        }
         available = true;
         listen();
         applyStatus(snapshot);

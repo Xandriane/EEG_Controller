@@ -1,8 +1,15 @@
+import random
+
 import pygame
 
-from controls import EEGClient, open_game_window, present, use_eeg, wants_quit
+import sounds
+
+from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
+
+from controls import draw_calibration_popup
 
 pygame.init()
+sounds.init()
 
 WIDTH = 800
 HEIGHT = 600
@@ -18,7 +25,9 @@ small_font = pygame.font.SysFont(None, 24)
 # With --eeg, the tree's height is the relative relaxation from the dashboard (0-100%), right now.
 # Without it, Up and Down set a simulated level, so the game can be tried without the headset.
 eeg = EEGClient() if use_eeg() else None
+button = EEGArtifactButton(eeg) if eeg is not None else SpacebarButton()
 simulated_level = 50.0
+started = False           # the session waits for the first blink (or spacebar)
 
 MAX_GROWTH_PER_SEC = 3.0   # growth rate at 100% relaxation (full height, 100, takes about 33 s)
 session_ms = 60 * 1000     # the session counts only the time the level is known
@@ -28,6 +37,65 @@ active_ms = 0
 level_total = 0.0          # sum of the level over the active frames, for the average at the end
 level_frames = 0
 game_over = False
+ended_at = 0               # when the session ended (ms), so a blink right after it doesn't restart the game
+
+# after a session ends, a blink is ignored for this long, so one artifact burst can't restart it at once
+restart_guard_ms = 1000
+
+# background trees, placed once so they stay put. They fill the empty space either side of the main tree.
+FOREST_QUIET_DB = -30     # how far below full volume the music sits at 0% relaxation
+NOISE_LOUDEST = 0.3       # white noise volume at 0% relaxation
+NOISE_GONE_AT = 30       # the white noise fades out linearly and is silent by this relaxation level
+SHADES = [(46, 120, 66), (58, 140, 78), (36, 98, 56)]
+_scenery = random.Random(7)
+BACKGROUND_TREES = []      # (x, base_y, height, shade index)
+while len(BACKGROUND_TREES) < 12:
+    x = _scenery.randint(10, WIDTH - 10)
+    if abs(x - WIDTH // 2) < 120:   # keep the middle clear for the main tree
+        continue
+    BACKGROUND_TREES.append((x, 520 + _scenery.randint(0, 18), _scenery.randint(70, 170), _scenery.randint(0, 2)))
+
+# taller trees, up to 50% taller than the tallest one above. They stand further back, so they are drawn first
+BACK_TREES = []           # (x, base_y, height, shade index)
+while len(BACK_TREES) < 8:
+    x = _scenery.randint(10, WIDTH - 10)
+    if abs(x - WIDTH // 2) < 120:
+        continue
+    BACK_TREES.append((x, 512 + _scenery.randint(0, 8), _scenery.randint(190, 255), _scenery.randint(0, 2)))
+
+
+def forest_volume(level):
+    """Music volume for a relaxation level, on a decibel scale, so each step up sounds about as big as the last.
+    0% is FOREST_QUIET_DB below full volume and 100% is full volume."""
+    decibels = FOREST_QUIET_DB * (1 - level / 100.0)
+    return 10 ** (decibels / 20.0)
+
+
+def noise_volume(level):
+    """White noise volume for a relaxation level: loudest at 0%, silent from NOISE_GONE_AT on."""
+    return NOISE_LOUDEST * max(0.0, 1 - level / NOISE_GONE_AT)
+
+
+def draw_background_tree(x, base_y, height, shade):
+    trunk_width = max(6, height // 10)
+    trunk_top = base_y - int(height * 0.45)
+    pygame.draw.rect(screen, (110, 80, 55), (x - trunk_width // 2, trunk_top, trunk_width, base_y - trunk_top))
+    radius = int(height * 0.28)
+    canopy_y = base_y - int(height * 0.62)
+    for dx, dy, r in ((0, 0, radius), (-radius // 2, radius // 2, int(radius * 0.8)), (radius // 2, radius // 2, int(radius * 0.8))):
+        pygame.draw.circle(screen, SHADES[shade], (x + dx, canopy_y + dy), r)
+
+
+def restart_game():
+    """Puts the session back to its start: tree at the ground, timer at zero."""
+    global active_ms, level_total, level_frames, simulated_level, game_over, growth, won
+    active_ms = 0
+    level_total = 0.0
+    level_frames = 0
+    simulated_level = 50.0
+    game_over = False
+    growth = 0.0
+    won = False
 
 if eeg is not None:
     instructions_text = "The tree grows with your relative relaxation: 0% stays at the ground, 100% is full height."
@@ -40,34 +108,46 @@ running = True
 running = True
 
 while running:
+    waiting_for_calibration = False
     dt = clock.get_time()   # ms since the last frame
 
-    for event in pygame.event.get():
+    events = pygame.event.get()
+    # checked every frame, so an artifact is never missed
+    pressed = button.pressed(events)
+
+    # the first blink (or spacebar) starts the session
+    if not started and pressed:
+        started = True
+        sounds.play_music("forest.mp3")
+        sounds.start_noise()
+
+    # after a finished session, a blink starts a new one, once the guard time has passed
+    if started and game_over and pressed and pygame.time.get_ticks() - ended_at > restart_guard_ms:
+        restart_game()
+        sounds.play_music("forest.mp3")
+        sounds.start_noise()
+
+    for event in events:
         if wants_quit([event]):   # window closed, or Escape
             running = False
 
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r and game_over:
-            active_ms = 0
-            level_total = 0.0
-            level_frames = 0
-            simulated_level = 50.0
-            game_over = False
-            growth = 0.0
-            won = False
+            restart_game()
+            started = False   # back to the blink prompt
 
     keys = pygame.key.get_pressed()
 
-    held = False   # true while the headset reports an artifact: the library is holding its last values
     if eeg is not None:
         levels = eeg.levels()
         known = levels is not None and levels["calibrated"] and levels["relaxation"] is not None
         if known:
+            # during an artifact the library holds its last value, and the tree keeps growing from it
             calm_level = levels["relaxation"]
-            held = bool(levels.get("artifact"))
-            status = "Paused: artifact on, values held" if held else "Live: relative relaxation from your headset"
+            status = "Live: relative relaxation from your headset"
         else:
             calm_level = 0.0
             status = "Calibrate on the dashboard to start the session"
+            waiting_for_calibration = True
     else:
         if keys[pygame.K_UP]:
             simulated_level = min(100.0, simulated_level + 1)
@@ -77,20 +157,30 @@ while running:
         known = True
         status = "Keyboard test: simulated level"
 
+    # the forest sound gets louder as relaxation rises, from very quiet at 0% to full at 100%
+    if started and not game_over:
+        sounds.set_music_volume(forest_volume(calm_level))
+        sounds.set_noise_volume(noise_volume(calm_level))
+
     # the session runs only while the level is known, for 60 seconds or until the tree is fully grown
-    if known and not game_over:
+    if known and started and not game_over:
         active_ms += dt
         level_total += calm_level
         level_frames += 1
         # the growth rate is the level as a share of the maximum rate: 0% stands still, 100% grows at full rate.
         # It never goes negative, so the tree can't sink back into the ground
-        if not held:
-            growth = min(100.0, growth + (calm_level / 100.0) * MAX_GROWTH_PER_SEC * dt / 1000.0)
+        growth = min(100.0, growth + (calm_level / 100.0) * MAX_GROWTH_PER_SEC * dt / 1000.0)
         if growth >= 100:
             game_over = True
             won = True
+            ended_at = pygame.time.get_ticks()
         elif active_ms >= session_ms:
             game_over = True
+            ended_at = pygame.time.get_ticks()
+    if game_over:
+        sounds.stop_music()
+        sounds.stop_noise()
+
     time_left = max(0, (session_ms - active_ms + 999) // 1000)
 
     if growth < 25:
@@ -118,12 +208,23 @@ while running:
 
     screen.blit(instructions, (30, 130))
     screen.blit(small_font.render(status, True, (60, 60, 60)), (30, 110))
+    if not started:
+        prompt = font.render("Blink to start", True, (40, 40, 40))
+        screen.blit(prompt, (WIDTH // 2 - prompt.get_width() // 2, 200))
 
     pygame.draw.rect(screen, (180, 180, 180), (30, 80, 300, 30))
     pygame.draw.rect(screen, (70, 160, 90), (30, 80, int(calm_level * 3), 30))
 
     ground_y = 520
     center_x = WIDTH // 2
+
+    # the taller trees furthest back, then the nearer ones in front, all behind the ground
+    for x, base_y, height, shade in BACK_TREES:
+        draw_background_tree(x, base_y, height, shade)
+
+    # background trees, behind the ground so their bases look planted
+    for x, base_y, height, shade in BACKGROUND_TREES:
+        draw_background_tree(x, base_y, height, shade)
 
     # Ground
     pygame.draw.rect(
@@ -272,7 +373,7 @@ while running:
         message = "Tree Fully Grown!" if won else "Session complete"
         end_text = font.render(f"{message}. Average relaxation {average:.0f}%", True, (40, 40, 40))
         restart_text = small_font.render(
-            "Press R to start a new session",
+            "Blink or press R to start a new session",
             True,
             (60, 60, 60)
         )
@@ -280,6 +381,8 @@ while running:
         screen.blit(end_text, (120, 250))
         screen.blit(restart_text, (535, 290))
 
+    if waiting_for_calibration:
+        draw_calibration_popup(screen, "Relaxation calibration needed", font, small_font)
     present()
     clock.tick(60)
 

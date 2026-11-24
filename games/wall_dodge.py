@@ -12,6 +12,9 @@ import sys
 
 import pygame
 
+import sounds
+import sounds
+
 from controls import single_button, open_game_window, present, wants_quit
 
 WIDTH, HEIGHT = 800, 600
@@ -90,6 +93,7 @@ class Obstacle:
 class Game:
     def __init__(self):
         pygame.init()
+        sounds.init()
         self.screen = open_game_window(WIDTH, HEIGHT, "Wall Dodge")
         pygame.display.set_caption("Wall Dodge (single button)")
         self.clock = pygame.time.Clock()
@@ -166,6 +170,7 @@ class Game:
             self.over_timer += dt
             if pressed and self.over_timer >= RESTART_DELAY:
                 self.reset()
+                sounds.play_music("synthwave.mp3")
                 self.state = "playing"
             return
 
@@ -173,6 +178,7 @@ class Game:
             self.scroll += BASE_SPEED * 0.4 * dt  # idle drift
             if pressed:
                 self.state = "playing"
+                sounds.play_music("synthwave.mp3")
             return
 
         # playing
@@ -195,6 +201,8 @@ class Game:
                     o.z = HIT_Z
                     self.best = max(self.best, self.passed)
                     self.state = "over"
+                    sounds.stop_music()
+                    sounds.play("pop")
                     return
                 o.resolved = True
                 self.passed += 1
@@ -282,7 +290,7 @@ class Game:
         elif self.state == "over":
             self.draw_text("DEREZZED", HEIGHT // 2 - 130, color=(255, 80, 80))
             self.draw_text(f"Walls cleared {self.passed}   Best {self.best}", HEIGHT // 2 - 85, self.small_font)
-            self.draw_text("Press SPACE to restart", HEIGHT // 2 - 55, self.small_font, ORANGE)
+            self.draw_text("Blink to restart", HEIGHT // 2 - 55, self.small_font, ORANGE)
         present()
 
     def run(self):

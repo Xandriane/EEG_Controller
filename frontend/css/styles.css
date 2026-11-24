@@ -1046,6 +1046,21 @@ h2 {
   line-height: 1;
 }
 
+/* The artifact light in the header: a small box that lights amber while an artifact is on */
+.artifact-light {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+
+.artifact-light.is-on {
+  background: var(--warn);
+  border-color: var(--warn);
+}
+
 /* While an artifact is on, the keycap turns amber (the same colour Continuous-Testing.py uses for artifacts) */
 .keycap.is-artifact {
   background: var(--warn);

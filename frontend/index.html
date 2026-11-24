@@ -40,6 +40,7 @@
     </nav>
 
     <div class="topbar__status" aria-live="polite">
+      <span class="pill pill--off" data-top-artifact><span class="artifact-light" data-artifact-light aria-hidden="true"></span><span>Artifact Detector</span></span>
       <button class="btn btn--ghost" type="button" data-record-btn disabled>Start recording</button>
       <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
       <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
@@ -225,24 +226,6 @@
       </article>
 
       <div class="grid grid--bottom">
-        <!-- Active command -->
-        <article class="card">
-          <header class="card__head">
-            <h2>Active Command</h2>
-            <span class="pill pill--off" data-outcome>Idle</span>
-          </header>
-          <div class="command-display">
-            <span class="keycap" data-keycap aria-hidden="true">·</span>
-            <div>
-              <p class="muted small">Current mapping</p>
-              <p class="command-text" data-map-text>No command mapped yet</p>
-            </div>
-          </div>
-          <p class="small" data-outcome-reason>No command yet. Connect the headset and start the controller.</p>
-          <p class="small" data-artifact-line>No artifact detected yet.</p>
-          <p class="fine muted">Commands appear here once a classifier is connected. No key presses are sent to your computer yet.</p>
-        </article>
-
         <!-- Activity log -->
         <article class="card log-card">
           <header class="card__head">
@@ -272,34 +255,34 @@
           <button class="btn btn--primary" type="button" data-game-play="wall_dodge" disabled>Play</button>
         </article>
 
+        <article class="card game-card" data-game="balloon_pop">
+          <img class="game-thumb" src="images/balloon_pop.png" alt="Balloon Pop! thumbnail">
+          <h2>Balloon Pop!</h2>
+          <button class="btn btn--primary" type="button" data-game-play="balloon_pop" disabled>Play</button>
+        </article>
+
         <article class="card game-card" data-game="flappy_bird">
           <img class="game-thumb" src="images/flappy_bird.png" alt="Flappy Bird thumbnail">
           <h2>Flappy Bird</h2>
           <button class="btn btn--primary" type="button" data-game-play="flappy_bird" disabled>Play</button>
         </article>
 
-        <article class="card game-card" data-game="racecar">
-          <div class="game-thumb" role="img" aria-label="Racecar thumbnail (placeholder)">Thumbnail</div>
-          <h2>Racecar</h2>
-          <button class="btn btn--primary" type="button" data-game-play="racecar" disabled>Play</button>
-        </article>
-
         <article class="card game-card" data-game="relaxation_tree">
-          <div class="game-thumb" role="img" aria-label="Relaxation Tree thumbnail (placeholder)">Thumbnail</div>
+          <img class="game-thumb" src="images/relaxation_tree.png" alt="Relaxation Tree thumbnail">
           <h2>Relaxation Tree</h2>
           <button class="btn btn--primary" type="button" data-game-play="relaxation_tree" disabled>Coming soon</button>
         </article>
 
-        <article class="card game-card" data-game="balloon_pop">
-          <div class="game-thumb" role="img" aria-label="Balloon Pop! thumbnail (placeholder)">Thumbnail</div>
-          <h2>Balloon Pop!</h2>
-          <button class="btn btn--primary" type="button" data-game-play="balloon_pop" disabled>Play</button>
+        <article class="card game-card" data-game="simon">
+          <img class="game-thumb" src="images/simon.png" alt="Simon's Music School thumbnail">
+          <h2>Simon's Music School</h2>
+          <button class="btn btn--primary" type="button" data-game-play="simon" disabled>Play</button>
         </article>
 
-        <article class="card game-card" data-game="simon">
-          <div class="game-thumb" role="img" aria-label="Simon thumbnail (placeholder)">Thumbnail</div>
-          <h2>Simon</h2>
-          <button class="btn btn--primary" type="button" data-game-play="simon" disabled>Coming soon</button>
+        <article class="card game-card" data-game="juggling_around">
+          <img class="game-thumb" src="images/circus.png" alt="Juggling Around! thumbnail">
+          <h2>Juggling Around!</h2>
+          <button class="btn btn--primary" type="button" data-game-play="juggling_around" disabled>Play</button>
         </article>
       </div>
     </section>
