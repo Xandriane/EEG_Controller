@@ -239,3 +239,77 @@ def draw_calibration_popup(screen, title, title_font, text_font, lines=CALIBRATI
     for i, line in enumerate(lines):
         text = text_font.render(line, True, (240, 240, 240))
         screen.blit(text, text.get_rect(center=(box.centerx, box.top + 100 + i * 34)))
+
+
+# How long a game's instructions stay up before a blink or SPACE can start it. A press during this time is ignored,
+# so the player can read the instructions and look at the game before it starts.
+INTRO_BUFFER_MS = 4000
+
+
+def start_prompt():
+    """The words for starting a game, matching the button the player has."""
+    return "Blink to start" if use_eeg() else "Press SPACE to start"
+
+
+# The instruction panel's font: a plain sans-serif that reads well on screen. Falls back to pygame's default if none is installed.
+PANEL_FONT_NAMES = "arial,helvetica,verdana,dejavusans"
+PANEL_TITLE_SIZE = 38
+PANEL_TEXT_SIZE = 24
+PANEL_WIDTH = 780
+
+
+class StartScreen:
+    """The instructions shown before a game's first start, with a short buffer before a press can start it."""
+
+    def __init__(self, title, lines, buffer_ms=INTRO_BUFFER_MS):
+        self.title = title
+        self.lines = lines
+        self.buffer_ms = buffer_ms
+        self.shown_at = pygame.time.get_ticks()
+        self._shade = None
+        self._title_font = None   # created on first draw, once pygame's display is open
+        self._text_font = None
+
+    def ready(self):
+        return pygame.time.get_ticks() - self.shown_at >= self.buffer_ms
+
+    def accept(self, pressed):
+        """True only when a press should start the game: after the buffer has passed."""
+        return bool(pressed) and self.ready()
+
+    def draw(self, screen):
+        """Draw it last, just before present(). Shows the start prompt once the buffer has passed."""
+        if self._title_font is None:
+            self._title_font = pygame.font.SysFont(PANEL_FONT_NAMES, PANEL_TITLE_SIZE, bold=True)
+            self._text_font = pygame.font.SysFont(PANEL_FONT_NAMES, PANEL_TEXT_SIZE)
+        title_font, text_font = self._title_font, self._text_font
+
+        size = screen.get_size()
+        if self._shade is None or self._shade.get_size() != size:
+            self._shade = pygame.Surface(size, pygame.SRCALPHA)
+            self._shade.fill((0, 0, 0, 130))
+        screen.blit(self._shade, (0, 0))
+
+        box = pygame.Rect(0, 0, PANEL_WIDTH, 150 + 34 * len(self.lines) + 80)
+        box.center = screen.get_rect().center
+        pygame.draw.rect(screen, (30, 30, 45), box, border_radius=14)
+        pygame.draw.rect(screen, (255, 200, 60), box, 4, border_radius=14)
+
+        heading = title_font.render(self.title, True, (255, 200, 60))
+        screen.blit(heading, heading.get_rect(center=(box.centerx, box.top + 40)))
+        for i, line in enumerate(self.lines):
+            text = text_font.render(line, True, (240, 240, 240))
+            screen.blit(text, text.get_rect(center=(box.centerx, box.top + 96 + i * 34)))
+
+        bottom = box.bottom - 40
+        if self.ready():
+            prompt = text_font.render(start_prompt(), True, (255, 200, 60))
+            screen.blit(prompt, prompt.get_rect(center=(box.centerx, bottom)))
+        else:
+            # a bar fills while the buffer runs, so the player knows when the press will count
+            fraction = (pygame.time.get_ticks() - self.shown_at) / self.buffer_ms
+            bar = pygame.Rect(0, 0, 360, 10)
+            bar.center = (box.centerx, bottom)
+            pygame.draw.rect(screen, (70, 70, 90), bar, border_radius=5)
+            pygame.draw.rect(screen, (255, 200, 60), (bar.x, bar.y, int(bar.width * min(1.0, fraction)), bar.height),
+                             border_radius=5)

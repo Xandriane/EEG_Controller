@@ -12,6 +12,7 @@ import sounds
 
 # Import Controls
 from controls import single_button, open_game_window, present, wants_quit
+from controls import StartScreen
 
 # Define game resolution and framerate
 WIDTH, HEIGHT = 800, 600
@@ -119,6 +120,14 @@ class Star:
         pygame.draw.polygon(screen, STAR, star_points(self.x, self.y, self.RADIUS, self.RADIUS // 2 + 1))
 
 
+INSTRUCTIONS = [
+    'Blink to flap and keep the bird in the air.',
+    'Fly through the gaps between the pipes to score.',
+    'Touch a pipe, the ground or the ceiling and the game ends.',
+    'Fly through a yellow star to collect it.',
+]
+
+
 class Game:
     # Initialize the game session with display of chosen resolution
     # initial values, controls, and tools
@@ -131,6 +140,7 @@ class Game:
         self.font = pygame.font.SysFont(None, 48)
         self.small_font = pygame.font.SysFont(None, 28)
         self.button = single_button()  # spacebar, or EEG artifacts when run with --eeg
+        self.intro = StartScreen("Flappy Bird", INSTRUCTIONS)
         self.best = 0          # best pipes passed this session
         self.best_stars = 0    # best stars collected this session
         self.lives = LIVES
@@ -150,7 +160,7 @@ class Game:
     def update(self, button_pressed):
         # Idle screen
         if self.state == "ready":
-            if button_pressed:
+            if self.intro.accept(button_pressed):
                 self.state = "playing"
                 self.bird.flap()
                 sounds.play("jump")
@@ -235,7 +245,7 @@ class Game:
         counter = self.small_font.render(f"Stars: {self.stars_collected}", True, TEXT)
         self.screen.blit(counter, (WIDTH - counter.get_width() - 16, 16))
         if self.state == "ready":
-            self.draw_text("Press SPACE to flap", HEIGHT // 2 - 80)
+            self.intro.draw(self.screen)
         elif self.state == "over":
             self.draw_text("Game over", HEIGHT // 2 - 70)
             self.draw_text(f"Score {self.score}   Best {self.best}", HEIGHT // 2 - 35, self.small_font)

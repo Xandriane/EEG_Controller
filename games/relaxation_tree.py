@@ -7,6 +7,7 @@ import sounds
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
 from controls import draw_calibration_popup
+from controls import StartScreen
 
 pygame.init()
 sounds.init()
@@ -14,7 +15,16 @@ sounds.init()
 WIDTH = 800
 HEIGHT = 600
 
+INSTRUCTIONS = [
+    'Relax to grow the tree. The calmer you are, the faster it grows.',
+    'A session ends after 60 seconds, or when the tree is fully grown.',
+    'White noise at low relaxation, nature sounds as you relax.',
+    'Blink (or press R) to start a new session after one ends.',
+]
+
+
 screen = open_game_window(WIDTH, HEIGHT, "Relaxation Tree")
+intro = StartScreen("Relaxation Tree", INSTRUCTIONS)
 pygame.display.set_caption("Relaxation Tree")
 
 clock = pygame.time.Clock()
@@ -116,7 +126,7 @@ while running:
     pressed = button.pressed(events)
 
     # the first blink (or spacebar) starts the session
-    if not started and pressed:
+    if not started and intro.accept(pressed):
         started = True
         sounds.play_music("forest.mp3")
         sounds.start_noise()
@@ -211,9 +221,6 @@ while running:
 
     screen.blit(instructions, (30, 130))
     screen.blit(small_font.render(status, True, (60, 60, 60)), (30, 110))
-    if not started:
-        prompt = font.render("Blink to start", True, (40, 40, 40))
-        screen.blit(prompt, (WIDTH // 2 - prompt.get_width() // 2, 200))
 
     pygame.draw.rect(screen, (180, 180, 180), (30, 80, 300, 30))
     pygame.draw.rect(screen, (70, 160, 90), (30, 80, int(calm_level * 3), 30))
@@ -224,6 +231,10 @@ while running:
     # the taller trees furthest back, then the nearer ones in front, all behind the ground
     for x, base_y, height, shade in BACK_TREES:
         draw_background_tree(x, base_y, height, shade)
+
+    # the instructions panel sits in front of the tall trees and behind the nearer ones
+    if not started:
+        intro.draw(screen)
 
     # background trees, behind the ground so their bases look planted
     for x, base_y, height, shade in BACKGROUND_TREES:

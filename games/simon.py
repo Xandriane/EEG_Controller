@@ -15,6 +15,7 @@ import pygame
 
 import sounds
 from controls import single_button, open_game_window, present, wants_quit
+from controls import StartScreen
 
 WIDTH, HEIGHT, FPS = 800, 600, 60
 
@@ -31,6 +32,7 @@ DING_WINDOW_MS = 100    # a counted blink within this much of its note rings the
 POINT_TIERS = [(25, 50), (75, 40), (100, 30), (150, 20)]   # perfect, good, okay, bad
 TIER_NAMES = ["perfect", "good", "okay", "bad"]
 MAX_MISSES = 5          # notes missed (no counted blink) before the game ends
+BAD_MISS_WEIGHT = 0.5   # a blink that counts but is 'bad' (100-150 ms) adds this much to the misses
 RESTART_GUARD_MS = 2000 # after a game over, a blink is ignored for this long
 METRONOME_VOLUME = 0.2   # the metronome is quiet
 HIT_VOLUME = 1.0         # Simon's notes ring out loudest
@@ -78,6 +80,14 @@ def make_pattern(level):
     return onsets, measures * MEASURE_MS
 
 
+INSTRUCTIONS = [
+    'Simon plays a rhythm on the staff. Watch it closely.',
+    'Then copy it: blink on each note as the playhead passes it.',
+    'Blink within 150 ms of a note to count it. Closer scores more.',
+    'Five misses end the game. A bad timing counts as half a miss.',
+]
+
+
 class Game:
     def __init__(self):
         pygame.init()
@@ -89,6 +99,7 @@ class Game:
         self.big_font = pygame.font.SysFont(None, 120)
         self.small_font = pygame.font.SysFont(None, 26)
         self.button = single_button()    # spacebar, or blinks with --eeg
+        self.intro = StartScreen("Simon's Music School", INSTRUCTIONS)
         self.reset()
 
     def reset(self):
@@ -155,6 +166,8 @@ class Game:
             self.score += points
             self.hit_ok[now] = True
             label = label_for(gap)
+            if label == "bad":
+                self.misses += BAD_MISS_WEIGHT   # a counted but bad timing counts as half a miss
             colour = MISS if label == "bad" else (TEXT if label == "okay" else HIT_GOOD)
             self.popups.append({"text": label, "x": self.x_at(now - self.loop_start), "born": now, "colour": colour})
             if gap <= DING_WINDOW_MS:
@@ -183,7 +196,7 @@ class Game:
 
     def update(self, now, tapped):
         if self.state == "ready":
-            if tapped:
+            if self.intro.accept(tapped):
                 self.verdict = None
                 self.begin_round(now)
         elif self.state == "count":
@@ -285,7 +298,7 @@ class Game:
             present()
             return
         if self.state == "ready":
-            self.draw_text("Blink to start", HEIGHT // 2)
+            self.intro.draw(self.screen)
         else:
             self.draw_staff()
         if self.state == "count":
@@ -296,7 +309,7 @@ class Game:
             self.draw_play(now)
         self.draw_text(f"Round {self.level + 1}", 30, self.small_font, x=90)
         self.draw_text(f"Score {self.score}", 30, self.small_font, x=WIDTH - 110)
-        self.draw_text(f"Misses {self.misses}/{MAX_MISSES}", 30, self.small_font)
+        self.draw_text(f"Misses {self.misses:g}/{MAX_MISSES}", 30, self.small_font)
         self.draw_popups(now)
         present()
 

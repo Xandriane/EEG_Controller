@@ -7,6 +7,7 @@ import sounds
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
 from controls import draw_calibration_popup
+from controls import StartScreen
 
 pygame.init()
 sounds.init()
@@ -17,7 +18,15 @@ sounds.init()
 WIDTH = 800
 HEIGHT = 600
 
+INSTRUCTIONS = [
+    'Focus to blow the balloon up. Low attention lets it leak out.',
+    'Pop it at full size to score. Keep going for more pops.',
+    'Blink (or press R) to start again after a pop.',
+]
+
+
 screen = open_game_window(WIDTH, HEIGHT, "Balloon Pop!")
+intro = StartScreen("Balloon Pop!", INSTRUCTIONS)
 pygame.display.set_caption("Balloon Pop!")
 
 # With --eeg, the headset's attention fills the balloon and an artifact (blink) starts and restarts the game.
@@ -104,7 +113,7 @@ while running:
 
     if not started:
         # the first blink (or spacebar) starts the game
-        if pressed:
+        if intro.accept(pressed):
             started = True
             sounds.play("start")
 
@@ -256,8 +265,7 @@ while running:
     screen.blit(status_text, (20, 170))
 
     if not started:
-        start_text = font.render("Blink to start", True, (255, 255, 255))
-        screen.blit(start_text, (center_x - start_text.get_width() // 2, 250))
+        intro.draw(screen)
 
     elif game_over:
         pop_text = font.render("POP!", True, (255, 255, 255))

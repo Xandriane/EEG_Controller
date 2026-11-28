@@ -13,6 +13,7 @@ import sounds
 from controls import EEGArtifactButton, EEGClient, SpacebarButton, open_game_window, present, use_eeg, wants_quit
 
 from controls import draw_calibration_popup
+from controls import StartScreen
 
 pygame.init()
 sounds.init()
@@ -23,7 +24,16 @@ sounds.init()
 WIDTH = 800
 HEIGHT = 600
 
+INSTRUCTIONS = [
+    'Keep your attention in the green range for 4 seconds',
+    'to start juggling the next ball.',
+    'Each ball you add makes the clown juggle faster.',
+    'Reach 7 balls to finish the act.',
+]
+
+
 screen = open_game_window(WIDTH, HEIGHT, "Juggling Around!")
+intro = StartScreen("Juggling Around!", INSTRUCTIONS)
 pygame.display.set_caption("Juggling Around!")
 
 # With --eeg, the headset's attention decides the juggling. Without it, UP and DOWN set a simulated level.
@@ -33,7 +43,6 @@ button = EEGArtifactButton(eeg) if eeg is not None else SpacebarButton()
 clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 36)
 small_font = pygame.font.SysFont(None, 24)
-start_font = pygame.font.SysFont(None, 72)   # the big "Blink to start" prompt
 
 # -----------------------------
 # Juggling rules
@@ -258,18 +267,6 @@ def draw_background():
     draw_fringe([(x, 42) for x in range(8, WIDTH, 16)], 14)
 
 
-def draw_outlined_text(surface, text, text_font, center_x, top_y, colour):
-    """Text with a dark border and a drop shadow, so it reads over any background."""
-    body = text_font.render(text, True, colour)
-    border = text_font.render(text, True, (20, 12, 30))
-    x = center_x - body.get_width() // 2
-    # the border: the dark copy drawn around the text, then the shadow down and to the right, then the text on top
-    for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, -2), (-2, 2), (2, 2)):
-        surface.blit(border, (x + dx, top_y + dy))
-    surface.blit(border, (x + 5, top_y + 5))
-    surface.blit(body, (x, top_y))
-
-
 def draw_clown():
     skin = (255, 235, 210)
     # body, with a bit of a costume
@@ -378,7 +375,7 @@ while running:
     pressed = button.pressed(events)
 
     # the first blink (or spacebar) starts the game
-    if not started and pressed:
+    if not started and intro.accept(pressed):
         started = True
         begin_intro()
 
@@ -499,7 +496,7 @@ while running:
         draw_attention_bar(low, high)
 
     if not started:
-        draw_outlined_text(screen, "Blink to start", start_font, WIDTH // 2, 200, HUD)
+        intro.draw(screen)
 
     if waiting_for_calibration:
         draw_calibration_popup(screen, "Attention calibration needed", font, small_font)

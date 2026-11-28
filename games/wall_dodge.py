@@ -16,6 +16,7 @@ import sounds
 import sounds
 
 from controls import single_button, open_game_window, present, wants_quit
+from controls import StartScreen
 
 WIDTH, HEIGHT = 800, 600
 FPS = 60
@@ -90,6 +91,14 @@ class Obstacle:
         return True
 
 
+INSTRUCTIONS = [
+    'Walls come rushing down the tunnel towards you.',
+    'Blink to dodge the next wall. Time it right.',
+    'Blinking too early locks you out for a moment.',
+    'Hit a wall and the run ends.',
+]
+
+
 class Game:
     def __init__(self):
         pygame.init()
@@ -100,6 +109,7 @@ class Game:
         self.font = pygame.font.SysFont("consolas,couriernew,monospace", 48, bold=True)
         self.small_font = pygame.font.SysFont("consolas,couriernew,monospace", 22, bold=True)
         self.button = single_button()  # spacebar, or EEG artifacts when run with --eeg
+        self.intro = StartScreen("Wall Dodge", INSTRUCTIONS)
         self.best = 0
         self.reset()
 
@@ -176,7 +186,7 @@ class Game:
 
         if self.state == "ready":
             self.scroll += BASE_SPEED * 0.4 * dt  # idle drift
-            if pressed:
+            if self.intro.accept(pressed):
                 self.state = "playing"
                 sounds.play_music("synthwave.mp3")
             return
@@ -284,9 +294,7 @@ class Game:
         speed_text = self.small_font.render(f"SPEED {self.speed:.0f}", True, shade(CYAN, 0.7))
         self.screen.blit(speed_text, (16, 14))
         if self.state == "ready":
-            self.draw_text("WALL DODGE", HEIGHT // 2 - 150, color=CYAN)
-            self.draw_text("SPACE dodges the next wall - time it right", HEIGHT // 2 - 105, self.small_font)
-            self.draw_text("Press SPACE to start", HEIGHT // 2 - 75, self.small_font, ORANGE)
+            self.intro.draw(self.screen)
         elif self.state == "over":
             self.draw_text("DEREZZED", HEIGHT // 2 - 130, color=(255, 80, 80))
             self.draw_text(f"Walls cleared {self.passed}   Best {self.best}", HEIGHT // 2 - 85, self.small_font)
