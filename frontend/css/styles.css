@@ -1628,6 +1628,39 @@ select:disabled {
   border-left-color: var(--warn);
 }
 
+.toasts__stack {
+  display: grid;
+  gap: 8px;
+}
+
+/* Errors stay until dismissed, so they take clicks for their close button */
+.toast--danger {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-left-color: var(--danger);
+  pointer-events: auto;
+}
+
+.toast__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px -2px auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 18px/1 var(--sans);
+  cursor: pointer;
+}
+
+.toast__close:hover {
+  color: var(--text);
+  background: var(--btn-hover-bg);
+}
+
 .toast.is-leaving {
   opacity: 0;
   transform: translateY(6px);

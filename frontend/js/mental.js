@@ -8,7 +8,7 @@
 (function (BCI) {
   'use strict';
 
-  const { $, $$, toast } = BCI.ui;
+  const { $, $$, setText, toast } = BCI.ui;
   const store = BCI.store;
 
   // Band colours live in styles.css (--band-*), so each theme can keep them readable
@@ -62,7 +62,7 @@
       refs.relaxation.textContent = '—';
       refs.attentionFill.style.width = '0%';
       refs.relaxationFill.style.width = '0%';
-      refs.note.textContent = 'Start the signal (Continue to dashboard) to see attention and relaxation.';
+      setText(refs.note, 'Start the signal (Continue to dashboard) to see attention and relaxation.');
       refs.calibrate.disabled = true;
       refs.calibrate.textContent = 'Calibrate';
       refs.cancel.hidden = true;
@@ -101,7 +101,7 @@
       note = 'Calibrate to see attention, relaxation and band shares. They appear once calibration is done.';
     }
     if (mental.calibrated && mental.artifact) note += ' An artifact is on, so the readings hold their last valid values.';
-    refs.note.textContent = note;
+    setText(refs.note, note);
 
     refs.calibrate.disabled = calibrating;
     refs.calibrate.textContent = calibrating ? 'Calibrating…' : mental.calibrated ? 'Recalibrate' : 'Calibrate';

@@ -32,8 +32,8 @@
     const tone = !connected ? 'off' : paused ? 'warn' : 'ok';
     refs.chartStatus.textContent = text;
     refs.chartStatus.className = `pill pill--${tone}`;
+    // the label says what a press will do, so there's no aria-pressed (it would read "Resume, pressed")
     refs.pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-    refs.pauseBtn.setAttribute('aria-pressed', String(paused));
   }
 
   function renderLog(state) {

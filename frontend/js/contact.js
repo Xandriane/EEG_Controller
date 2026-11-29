@@ -13,7 +13,7 @@
 (function (BCI) {
   'use strict';
 
-  const { $, $$ } = BCI.ui;
+  const { $, $$, setText } = BCI.ui;
   const store = BCI.store;
   const { CONFIG } = BCI;
 
@@ -68,7 +68,7 @@
     if (streaming) {
       CONFIG.channels.forEach((name) => setLight(name, 'none', '—', 'Signal streaming'));
       setPill('Signal on', 'ok');
-      refs.summary.textContent = 'The signal is streaming to the dashboard, so electrode resistance is not being measured. Re-check electrodes to measure it again.';
+      setText(refs.summary, 'The signal is streaming to the dashboard, so electrode resistance is not being measured. Re-check electrodes to measure it again.');
       refs.continueBtn.textContent = 'Go to dashboard';
       refs.continueBtn.disabled = busy;
       refs.recheckBtn.hidden = false;
@@ -80,7 +80,7 @@
     if (!connected) {
       CONFIG.channels.forEach((name) => setLight(name, 'none', '—', 'Not connected'));
       setPill('Not connected', 'off');
-      refs.summary.textContent = 'Connect the headset (start the backend) to check electrode contact.';
+      setText(refs.summary, 'Connect the headset (start the backend) to check electrode contact.');
       refs.continueBtn.textContent = 'Continue to dashboard';
       refs.continueBtn.disabled = true;
       refs.recheckBtn.hidden = true;
@@ -100,20 +100,20 @@
     const blocking = CONFIG.channels.filter((_, i) => !CAN_CONTINUE.includes(levels[i]));
     if (!resistance) {
       setPill('Waiting', 'warn');
-      refs.summary.textContent = 'Connected, but no resistance readings have arrived yet. Wait a few seconds.';
+      setText(refs.summary, 'Connected, but no resistance readings have arrived yet. Wait a few seconds.');
     } else if (blocking.length === 0) {
       const allGood = levels.every((level) => level === 'good');
       setPill('Ready', 'ok');
-      refs.summary.textContent = allGood
+      setText(refs.summary, allGood
         ? 'All four electrodes have good contact. Continue to start the signal.'
-        : 'All four electrodes have at least fair contact. Continue to start the signal.';
+        : 'All four electrodes have at least fair contact. Continue to start the signal.');
     } else {
       setPill('Adjust electrodes', levels.includes('poor') ? 'danger' : 'warn');
       const detail = CONFIG.channels
         .map((name, i) => (CAN_CONTINUE.includes(levels[i]) ? null : `${name} (${LEVELS[levels[i]].label.toLowerCase()})`))
         .filter(Boolean)
         .join(', ');
-      refs.summary.textContent = `Not ready yet: ${detail}. Re-seat the headset, then check again.`;
+      setText(refs.summary, `Not ready yet: ${detail}. Re-seat the headset, then check again.`);
     }
     refs.continueBtn.disabled = busy || blocking.length > 0 || !resistance;
   }

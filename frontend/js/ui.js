@@ -13,17 +13,45 @@
   const timeOfDay = (ts) =>
     new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
+  // Sets text only when it changes, so a status region isn't re-announced with the same words
+  function setText(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  const MAX_ERROR_TOASTS = 3;
+
+  function removeToast(item) {
+    item.classList.add('is-leaving');
+    setTimeout(() => item.remove(), 300);
+  }
+
+  // Errors ('danger') are announced at once and stay until dismissed, so there's time to read them.
+  // Other toasts are announced politely and leave after 3.2 seconds.
   function toast(message, tone = 'info') {
-    const container = $('#toasts');
+    const isError = tone === 'danger';
+    const container = $(isError ? '#toasts-alert' : '#toasts');
     if (!container) return;
     const item = document.createElement('div');
     item.className = `toast toast--${tone}`;
-    item.textContent = message;
+    const text = document.createElement('span');
+    text.textContent = message;
+    item.appendChild(text);
+    if (isError) {
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'toast__close';
+      close.setAttribute('aria-label', 'Dismiss');
+      close.textContent = '×';
+      close.addEventListener('click', () => removeToast(item));
+      item.appendChild(close);
+    }
     container.appendChild(item);
-    setTimeout(() => {
-      item.classList.add('is-leaving');
-      setTimeout(() => item.remove(), 300);
-    }, 3200);
+    if (!isError) setTimeout(() => removeToast(item), 3200);
+    // Errors don't time out, so keep only the newest few on screen
+    if (isError) {
+      const shown = Array.from(container.children).filter((toastItem) => !toastItem.classList.contains('is-leaving'));
+      shown.slice(0, Math.max(0, shown.length - MAX_ERROR_TOASTS)).forEach(removeToast);
+    }
   }
 
   // Resolves true if the user confirms, false if they cancel or press Escape.
@@ -84,5 +112,5 @@
     return shown;
   }
 
-  BCI.ui = { $, $$, esc, pct, timeOfDay, toast, confirm, choose };
+  BCI.ui = { $, $$, esc, pct, timeOfDay, setText, toast, confirm, choose };
 })(window.BCI = window.BCI || {});
