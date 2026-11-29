@@ -39,11 +39,12 @@
       <a class="tab" href="#/games" data-nav="games">Games</a>
     </nav>
 
-    <div class="topbar__status" aria-live="polite">
+    <div class="topbar__status">
       <span class="pill pill--off" data-top-artifact><span class="artifact-light" data-artifact-light aria-hidden="true"></span><span>Artifact Detector</span></span>
       <button class="btn btn--ghost" type="button" data-record-btn disabled>Start recording</button>
       <button class="btn btn--ghost" type="button" data-action="toggle-theme">Light mode</button>
-      <span class="pill pill--off" data-top-device><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
+      <!-- role="status": connecting and disconnecting are announced to screen readers -->
+      <span class="pill pill--off" data-top-device role="status"><span class="dot" aria-hidden="true"></span><span>Headset disconnected</span></span>
       <span class="battery" data-top-battery title="Headset battery">
         <span class="battery__icon" aria-hidden="true"><span class="battery__level" data-battery-level></span></span>
         <span data-battery-text>Battery —</span>
@@ -67,7 +68,7 @@
           <h2>Overall</h2>
           <span class="pill pill--off" data-contact-status>Not connected</span>
         </header>
-        <p data-contact-summary>Connect the headset to check electrode contact.</p>
+        <p data-contact-summary role="status">Connect the headset to check electrode contact.</p>
         <div class="btn-row">
           <button class="btn btn--primary" type="button" data-contact-continue disabled>Continue to dashboard</button>
           <button class="btn btn--ghost" type="button" data-contact-recheck hidden>Re-check electrodes</button>
@@ -152,7 +153,7 @@
           </div>
           <div class="chart-controls">
             <span class="pill pill--off" data-chart-status>No signal</span>
-            <button class="btn btn--ghost" data-action="toggle-pause" aria-pressed="false">Pause</button>
+            <button class="btn btn--ghost" data-action="toggle-pause">Pause</button>
           </div>
           <!-- Channel visibility controls added for EEG chart -->
           <div class="channel-controls">
@@ -210,7 +211,7 @@
               <div class="bar"><div class="bar__fill" data-mental-relaxation-fill></div></div>
               <span class="mental-row__value" data-mental-relaxation>—</span>
             </div>
-            <p class="small" data-mental-note>Start the signal to see attention and relaxation.</p>
+            <p class="small" data-mental-note role="status">Start the signal to see attention and relaxation.</p>
             <div class="btn-row">
               <button class="btn btn--ghost" type="button" data-mental-calibrate disabled>Calibrate</button>
               <button class="btn btn--ghost-danger" type="button" data-mental-cancel hidden>Cancel calibration</button>
@@ -232,7 +233,8 @@
             <h2>Activity Log</h2>
             <button class="btn btn--ghost btn--small" data-action="clear-log">Clear</button>
           </header>
-          <ol class="log" data-log aria-live="polite" aria-label="Recent predictions and commands"></ol>
+          <!-- Not a live region: the list is rebuilt on each update, so it would re-read every entry -->
+          <ol class="log" data-log aria-label="Recent predictions and commands"></ol>
         </article>
       </div>
     </section>
@@ -246,7 +248,7 @@
         </div>
       </div>
 
-      <p class="games-note small" data-games-note>Checking the backend…</p>
+      <p class="games-note small" data-games-note role="status">Checking the backend…</p>
 
       <div class="games-grid">
         <article class="card game-card" data-game="wall_dodge">
@@ -288,7 +290,11 @@
     </section>
   </main>
 
-  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <!-- Errors go in the alert stack (announced at once, stay until dismissed); other messages in the polite one -->
+  <div class="toasts">
+    <div class="toasts__stack" id="toasts-alert" role="alert"></div>
+    <div class="toasts__stack" id="toasts" aria-live="polite"></div>
+  </div>
 
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>

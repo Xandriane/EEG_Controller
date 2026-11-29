@@ -8,7 +8,7 @@
 (function (BCI) {
   'use strict';
 
-  const { $, $$, toast } = BCI.ui;
+  const { $, $$, setText, toast } = BCI.ui;
   const store = BCI.store;
   const BASE_URL = 'http://127.0.0.1:8001';
   const POLL_MS = 2000;
@@ -22,14 +22,14 @@
   function renderNote() {
     if (!note) return;
     if (!backendUp) {
-      note.textContent = 'The backend isn\'t running, so games can\'t be started. Start the backend, then reload.';
+      setText(note, 'The backend isn\'t running, so games can\'t be started. Start the backend, then reload.');
       return;
     }
     const { device } = store.state;
     if (device.status === 'connected' && device.mode === 'signal') {
-      note.textContent = 'The headset is streaming, so artifacts will count as the spacebar.';
+      setText(note, 'The headset is streaming, so artifacts will count as the spacebar.');
     } else {
-      note.textContent = 'Artifacts need the headset streaming. Go to Electrode Contact Quality and press Continue to dashboard first. The spacebar works either way.';
+      setText(note, 'Artifacts need the headset streaming. Go to Electrode Contact Quality and press Continue to dashboard first. The spacebar works either way.');
     }
   }
 
