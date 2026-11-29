@@ -51,7 +51,8 @@
 /* two columns on wide screens: the attention and relaxation bars, and the band list */
 .mental-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  /* min(): on narrow screens a column shrinks to fit instead of scrolling sideways (WCAG 1.4.10) */
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 24px;
 }
 

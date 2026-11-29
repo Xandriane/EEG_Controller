@@ -11,13 +11,13 @@
   const { $, $$, toast } = BCI.ui;
   const store = BCI.store;
 
-  // same band colours as Continuous-Testing.py
+  // Band colours live in styles.css (--band-*), so each theme can keep them readable
   const BANDS = [
-    { key: 'delta', label: 'Delta', color: '#6c8ebf', meaning: 'slow drift, movement' },
-    { key: 'theta', label: 'Theta', color: '#a98be0', meaning: 'drowsy, daydreaming' },
-    { key: 'alpha', label: 'Alpha', color: '#4fc3a1', meaning: 'relaxed, eyes closed' },
-    { key: 'beta', label: 'Beta', color: '#f2a541', meaning: 'alert, focused thinking' },
-    { key: 'gamma', label: 'Gamma', color: '#e5625e', meaning: 'often muscle tension' },
+    { key: 'delta', label: 'Delta', colorVar: '--band-delta', meaning: 'slow drift, movement' },
+    { key: 'theta', label: 'Theta', colorVar: '--band-theta', meaning: 'drowsy, daydreaming' },
+    { key: 'alpha', label: 'Alpha', colorVar: '--band-alpha', meaning: 'relaxed, eyes closed' },
+    { key: 'beta', label: 'Beta', colorVar: '--band-beta', meaning: 'alert, focused thinking' },
+    { key: 'gamma', label: 'Gamma', colorVar: '--band-gamma', meaning: 'often muscle tension' },
   ];
   const TREND_MS = 60 * 1000;
 
@@ -29,6 +29,11 @@
 
   const percentText = (value) => (value === null || value === undefined ? '—' : `${Math.round(value)}%`);
   const barWidth = (value) => `${Math.max(0, Math.min(100, value || 0))}%`;
+
+  // Reads a colour token from the current theme
+  function themeColor(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
 
   function renderPill(text, tone) {
     refs.pill.textContent = text;
@@ -139,8 +144,8 @@
     const y1 = height - pad.bottom;
 
     // gridlines at 0, 25, 50, 75, 100%
-    ctx.strokeStyle = 'rgba(138, 147, 166, 0.25)';
-    ctx.fillStyle = '#8a93a6';
+    ctx.strokeStyle = themeColor('--grid');
+    ctx.fillStyle = themeColor('--text-muted');
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -166,7 +171,7 @@
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     BANDS.forEach((band) => {
-      ctx.strokeStyle = band.color;
+      ctx.strokeStyle = themeColor(band.colorVar);
       ctx.beginPath();
       trend.forEach((point, i) => {
         const x = xFor(point.t);
@@ -195,8 +200,8 @@
     const list = $('[data-band-list]', root);
     list.innerHTML = BANDS.map((band) => `
       <li class="band-row">
-        <span class="band-row__name"><span class="band-swatch" style="background:${band.color}"></span> ${band.label}</span>
-        <div class="bar"><div class="bar__fill" data-band-fill="${band.key}" style="background:${band.color}"></div></div>
+        <span class="band-row__name"><span class="band-swatch" style="background:var(${band.colorVar})"></span> ${band.label}</span>
+        <div class="bar"><div class="bar__fill" data-band-fill="${band.key}" style="background:var(${band.colorVar})"></div></div>
         <span class="band-row__value" data-band-value="${band.key}">—</span>
       </li>`).join('');
     refs.bandRows = {};
@@ -218,6 +223,9 @@
         if (ok) toast('Calibration started. Sit still with your eyes open and think of nothing.', 'info');
       });
     });
+
+    // the chart is drawn on a canvas, so it needs a redraw to pick up the new theme's colours
+    window.addEventListener('themechange', drawTrend);
 
     store.subscribe(render);
     render(store.state);

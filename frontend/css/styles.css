@@ -12,7 +12,7 @@
   --border-strong: #2c3e52;
   --text: #e6edf5;
   --text-muted: #93a4b8;
-  --text-dim: #64768b;
+  --text-dim: #8292a6;
   --grid: #1a2735;
 
   --accent: #38bdf8;
@@ -22,10 +22,27 @@
   --danger: #f87171;
   --info: #60a5fa;
 
+  /* Button borders and hover colours. Borders are at least 3:1 against the page and cards (WCAG 1.4.11) */
+  --control-border: #60748b;
+  --btn-hover-bg: #1d2c3e;
+  --btn-hover-border: #7d92aa;
+  --accent-hover: #7dd3fc;
+  --ok-hover: #6ee7b7;
+  --ok-ink: #03140d;
+  --danger-hover: #fca5a5;
+  --danger-ink: #1a0505;
+
   --ch-0: #38bdf8;
   --ch-1: #c084fc;
   --ch-2: #34d399;
   --ch-3: #fb923c;
+
+  /* Brain band colours (same as Continuous-Testing.py) */
+  --band-delta: #6c8ebf;
+  --band-theta: #a98be0;
+  --band-alpha: #4fc3a1;
+  --band-beta: #f2a541;
+  --band-gamma: #e5625e;
 
   --topbar-bg: rgb(10 15 22 / 0.92);
   --overlay: rgb(2 6 12 / 0.65);
@@ -48,7 +65,7 @@
   --border-strong: #b7c3d2;
   --text: #0f1b2a;
   --text-muted: #4b5b70;
-  --text-dim: #6b7a8e;
+  --text-dim: #5b6a7e;
   --grid: #e3e9f1;
 
   --accent: #0369a1;
@@ -58,10 +75,27 @@
   --danger: #b91c1c;
   --info: #1d4ed8;
 
+  /* Hover colours go darker here, so text on them keeps its contrast */
+  --control-border: #768699;
+  --btn-hover-bg: #e2e8f0;
+  --btn-hover-border: #5b6a7e;
+  --accent-hover: #075985;
+  --ok-hover: #065f46;
+  --ok-ink: #ffffff;
+  --danger-hover: #991b1b;
+  --danger-ink: #ffffff;
+
   --ch-0: #0369a1;
   --ch-1: #7e22ce;
   --ch-2: #047857;
   --ch-3: #c2410c;
+
+  /* Band colours darkened so the lines and bars are at least 3:1 on white */
+  --band-delta: #3d5f94;
+  --band-theta: #7a4fc4;
+  --band-alpha: #13795f;
+  --band-beta: #a8560a;
+  --band-gamma: #c0392f;
 
   --topbar-bg: rgb(255 255 255 / 0.92);
   --overlay: rgb(15 27 42 / 0.35);
@@ -456,7 +490,7 @@ h2 {
   gap: 8px;
   min-height: 38px;
   padding: 0 16px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--surface-2);
   color: var(--text);
@@ -467,8 +501,8 @@ h2 {
 }
 
 .btn:hover:not(:disabled) {
-  background: #1d2c3e;
-  border-color: #3a5068;
+  background: var(--btn-hover-bg);
+  border-color: var(--btn-hover-border);
 }
 
 .btn:disabled {
@@ -483,29 +517,29 @@ h2 {
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #7dd3fc;
+  background: var(--accent-hover);
   border-color: transparent;
 }
 
 .btn--success {
   background: var(--ok);
   border-color: transparent;
-  color: #03140d;
+  color: var(--ok-ink);
 }
 
 .btn--success:hover:not(:disabled) {
-  background: #6ee7b7;
+  background: var(--ok-hover);
   border-color: transparent;
 }
 
 .btn--danger {
   background: var(--danger);
   border-color: transparent;
-  color: #1a0505;
+  color: var(--danger-ink);
 }
 
 .btn--danger:hover:not(:disabled) {
-  background: #fca5a5;
+  background: var(--danger-hover);
   border-color: transparent;
 }
 
@@ -516,7 +550,7 @@ h2 {
 .btn--ghost-danger {
   background: transparent;
   color: var(--danger);
-  border-color: rgb(248 113 113 / 0.4);
+  border-color: var(--danger);
 }
 
 .btn--ghost-danger:hover:not(:disabled) {
