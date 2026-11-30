@@ -41,8 +41,12 @@
     device.className = `pill pill--${deviceTone}`;
     device.querySelector('span:last-child').textContent = deviceText;
 
-    // artifact light: lit amber while the headset reports an artifact
-    $('[data-artifact-light]').classList.toggle('is-on', !!state.artifact.active);
+    // artifact light and text: the text says the state too, so it isn't colour alone
+    const artifactOn = !!state.artifact.active;
+    $('[data-artifact-light]').classList.toggle('is-on', artifactOn);
+    const artifactPill = $('[data-top-artifact]');
+    artifactPill.className = `pill pill--${artifactOn ? 'warn' : 'off'}`;
+    artifactPill.querySelector('[data-artifact-text]').textContent = artifactOn ? 'Artifact detected' : 'No artifact';
 
     // Record button: start a recording, stop it, then keep or discard it
     const record = $('[data-record-btn]');
@@ -156,6 +160,18 @@
     renderHeader(BCI.store.state);
 
     window.addEventListener('hashchange', showView);
+
+    // The skip link moves focus to the page content. It must not change the hash,
+    // because #main is not a view and would send the user to the contact screen.
+    const skip = $('.skip-link');
+    if (skip) {
+      skip.addEventListener('click', (event) => {
+        event.preventDefault();
+        const main = $('#main');
+        main.focus();
+        main.scrollIntoView({ block: 'start' });
+      });
+    }
     if (!location.hash) history.replaceState(null, '', '#/contact');
     // Wait for the first status check before routing, so a reload while the signal is streaming
     // isn't sent back to the contact check
