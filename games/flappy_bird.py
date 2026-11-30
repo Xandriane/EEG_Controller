@@ -35,7 +35,7 @@ PIPE_GAP = 225 # Increase gap to pass through pipes
 PIPE_WIDTH = 70
 PIPE_SPACING = 300  # Decrease frequency of pipe spawning
 # after a crash, a blink is ignored for this long, so one artifact burst can't restart the game at once
-RESTART_GUARD_MS = 2000
+RESTART_GUARD_MS = 2000  
 STAR_CHANCE = 0.33  # chance that a new pipe brings a star with it, halfway to the next pipe
 # Lower star spawn chance from 0.5 to 0.33 to make event more rare
 STAR = (255, 240, 60)
@@ -112,9 +112,7 @@ class Star:
 
     def __init__(self, x):
         self.x = x
-        self.y = random.randint(90, HEIGHT - 90)
-        #self.y = random.randint(50, HEIGHT - 50)    
-# TODO: Modify star height spawn to always be collectible 
+        self.y = random.randint(150, HEIGHT - 150)    
         self.collected = False
 
     def update(self):

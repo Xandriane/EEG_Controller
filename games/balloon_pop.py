@@ -79,7 +79,7 @@ arrow_step = 0.5
 # Game values
 # -----------------------------
 # attention_level: 0 = not focused (leaks), 100 = very focused (inflates fast)
-attention_level = 50
+attention_level = 60
 size = start_size
 popped_count = 0
 
@@ -87,19 +87,19 @@ started = False     # the game waits for the first blink (or spacebar) before th
 game_over = False
 running = True
 
-
+# Function to restart the game in the case of a death or win
 def restart_game():
     """Puts the balloon back to its starting size. The popped count is kept."""
     global size, game_over
     size = start_size
     game_over = False
 
-
+# Function to modify the display level based on concentration and size
 def balloon_colour(t):
     """Blue when the balloon is small, shifting to red as it nears popping. t runs from 0 to 1."""
     return (int(80 + 175 * t), int(160 - 90 * t), int(255 - 185 * t))
 
-
+# Main loop for when the game runs
 while running:
     waiting_for_calibration = False
 
@@ -111,23 +111,28 @@ while running:
     # checked every frame, so an artifact is never missed
     pressed = button.pressed(events)
 
+    # Idle screen before player starts
     if not started:
         # the first blink (or spacebar) starts the game
         if intro.accept(pressed):
             started = True
             sounds.play("start")
 
+    # Idle game over screen
     elif game_over:
         # a blink restarts after a pop, once the guard time has passed
         if pressed and pygame.time.get_ticks() - popped_at > restart_guard_ms:
             restart_game()
             sounds.play("start")
 
+    # Checks for events during the games running state
     for event in events:
 
+        # Checks if the player has closed out of the game and terminates
         if wants_quit([event]):   # window closed, or Escape
             running = False
 
+        # Checks for events in the form of a keyboard or EEG input
         if event.type == pygame.KEYDOWN:
 
             # R restarts after a pop too, as a backup to the blink
@@ -141,25 +146,33 @@ while running:
     keys = pygame.key.get_pressed()
     live = True         # False when there is no usable reading, so the balloon holds still
 
+    # Debugging tools that allow for game levels to be modified via the keyboard
     if keys[pygame.K_UP] or keys[pygame.K_DOWN]:
         if not game_over:
+            # Raise the concentration level
             if keys[pygame.K_UP]:
                 attention_level += arrow_step
+            # Lower the concentration level
             if keys[pygame.K_DOWN]:
                 attention_level -= arrow_step
         status = "Arrow keys: simulated attention"
 
+    # Checks for EEG device to be plugged in 
     elif eeg is not None:
+        # Assigns the game levels from the EEG's recorded levels
         levels = eeg.levels()
+        # Ensures that the device is calibrated 
         if levels is not None and levels["calibrated"] and levels["attention"] is not None:
             # during an artifact the library holds its last value, so the balloon keeps it
             attention_level = levels["attention"]
             status = "Live: relative attention from your headset"
+        # Situation in which the headset is NOT calibrated and prompts the user to do so
         else:
             live = False
             status = "Calibrate on the dashboard to fill the balloon"
             waiting_for_calibration = True
 
+    # Idle state
     else:
         status = "Keyboard test: UP/DOWN sets attention"
 
@@ -173,15 +186,20 @@ while running:
     dt = min(clock.get_time(), 100) / 1000
 
     loop_sound = None   # the balloon sound to loop this frame: inflating, deflating, or silence
+    # Main gameplay loop
     if started and not game_over and live:
         attention = min(attention_level, attention_cap) / 100
+        # Set the rate of the balloon to grow if attention is above the set value
         if attention > dead_zone:
             rate = inflate_rate * (attention - dead_zone) / (1 - dead_zone)
+        # Set the rate of the balloon to shrink if attention is below the set value
         else:
             rate = -leak_rate * (dead_zone - attention) / dead_zone
+        # Adjust the size respectively
         size += rate * dt
         size = max(min_size, size)
 
+        # Sound effects for inflating, deflating, and neutral
         if rate > inflate_sound_min_rate:
             loop_sound = "balloon_inflate"
         elif rate < 0:
@@ -192,7 +210,9 @@ while running:
         if size <= min_size and rate < 0:
             loop_sound = None
 
+        # Conditional for when the player wins and pops the balloon
         if size >= pop_size:
+            # Set size back to max and reset game
             size = pop_size
             game_over = True
             popped_at = pygame.time.get_ticks()
@@ -210,22 +230,23 @@ while running:
     t = size / pop_size
     radius = 25 + size * 1.5
 
+    # Graphics for the main gameplay loop
     if not game_over:
 
-        # knot and string first, so the balloon sits on top of them
+        # Draw knot and string first, so the balloon sprite is overlayed
         knot_y = balloon_center_y + radius
         pygame.draw.line(screen, (40, 40, 40), (center_x, knot_y + 12), (center_x, knot_y + 90), 2)
         pygame.draw.polygon(screen, balloon_colour(t),
                             [(center_x - 8, knot_y), (center_x + 8, knot_y), (center_x, knot_y + 12)])
 
-        # the balloon is a little wider than it is tall
+        # Draw balloon as an elipse, taller than it is wide
         balloon_rect = pygame.Rect(0, 0, int(radius * 1.7), int(radius * 2))
         balloon_rect.center = (center_x, balloon_center_y)
         pygame.draw.ellipse(screen, balloon_colour(t), balloon_rect)
 
     else:
 
-        # a short burst of lines where the balloon was
+        # Draw explosion as a short burst of lines where the balloon was
         elapsed = min(pygame.time.get_ticks() - popped_at, pop_burst_ms)
         burst_length = 40 + 220 * (elapsed / pop_burst_ms)
         for i in range(12):
@@ -261,12 +282,15 @@ while running:
     )
     screen.blit(instruction_text, (20, 140))
 
+    # Write starting text in all white
     status_text = small_font.render(status, True, (255, 255, 255))
     screen.blit(status_text, (20, 170))
 
+    # Starting screen
     if not started:
         intro.draw(screen)
 
+    # Game over text which displays when game is won and balloon explodes
     elif game_over:
         pop_text = font.render("POP!", True, (255, 255, 255))
         screen.blit(pop_text, (center_x - pop_text.get_width() // 2, 250))
@@ -275,6 +299,7 @@ while running:
             restart_text = small_font.render("Blink or press R to start again", True, (255, 255, 255))
             screen.blit(restart_text, (center_x - restart_text.get_width() // 2, 290))
 
+    # Idle screen during calibration process
     if waiting_for_calibration:
         draw_calibration_popup(screen, "Attention calibration needed", font, small_font)
     present()
