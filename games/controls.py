@@ -22,14 +22,13 @@ RECONNECT_SECONDS = 3
 # levels older than this are treated as missing, so a game doesn't keep acting on a stale reading
 LEVELS_STALE_SECONDS = 2.0
 
-
+# Default input button class
 class ButtonInput:
     """Base class: one logical button."""
 
     def pressed(self, events):
         """Return True if the button was pressed (rising edge) this frame."""
         raise NotImplementedError
-
 
 class SpacebarButton(ButtonInput):
     """Placeholder button: the spacebar."""
@@ -48,18 +47,6 @@ class DownButton(ButtonInput):
 
     def pressed(self, events):
         return any(e.type == pygame.KEYDOWN and e.key in (pygame.K_DOWN, pygame.K_s) for e in events)
-
-class RightButton(ButtonInput):
-    """Placeholder button: the right arrow key."""
-
-    def pressed(self, events):
-        return any(e.type == pygame.KEYDOWN and e.key in (pygame.K_RIGHT, pygame.K_d) for e in events)
-
-class LeftButton(ButtonInput):
-    """Placeholder button: the left arrow key."""
-
-    def pressed(self, events):
-        return any(e.type == pygame.KEYDOWN and e.key in (pygame.K_LEFT, pygame.K_a) for e in events)
 
 
 class EEGClient:
@@ -83,6 +70,8 @@ class EEGClient:
         self._lock = threading.Lock()
         threading.Thread(target=self._listen, daemon=True).start()
 
+    # Function for the headset to 'listen' for and receive inputs
+     # Runs as infinite loop, attempts to reconnect when connection fails
     def _listen(self):
         warned = False
         while True:
@@ -101,6 +90,10 @@ class EEGClient:
             self.connected = False
             time.sleep(RECONNECT_SECONDS)
 
+    # Reads the data from the headset
+     # Interprets data as being numerical levels (i.e. concentration, relaxation) OR
+     # binary artifact data (i.e. blinks, jaw clench)
+     # labels the data based on the type
     def _handle(self, text):
         try:
             message = json.loads(text)
@@ -120,6 +113,7 @@ class EEGClient:
             # an artifact started (active true, or an older message with no flag). Each start is one press
             self.events.put(label)
 
+    # Function to read most recent leveled data from the headset
     def levels(self):
         """The newest levels, or None if nothing has arrived recently.
 
@@ -130,6 +124,7 @@ class EEGClient:
                 return None
             return dict(self._levels)
 
+    # Function to read most recently collected artifact
     def take_events(self):
         """Return every artifact label received since the last call, oldest first."""
         labels = []
@@ -157,7 +152,6 @@ class EEGArtifactButton(ButtonInput):
         # several artifacts in one frame still count as one press
         eeg_pressed = len(self.client.take_events()) > 0
         return eeg_pressed or self.backup.pressed(events)
-
 
 def use_eeg():
     """True when the game was started with --eeg."""
@@ -270,13 +264,16 @@ class StartScreen:
         self._title_font = None   # created on first draw, once pygame's display is open
         self._text_font = None
 
+    # Function to start game with buffer time
     def ready(self):
         return pygame.time.get_ticks() - self.shown_at >= self.buffer_ms
 
+    # Function to begin the game by reading player's input
     def accept(self, pressed):
         """True only when a press should start the game: after the buffer has passed."""
         return bool(pressed) and self.ready()
 
+    # Output the default screen graphics and background
     def draw(self, screen):
         """Draw it last, just before present(). Shows the start prompt once the buffer has passed."""
         if self._title_font is None:
@@ -284,12 +281,14 @@ class StartScreen:
             self._text_font = pygame.font.SysFont(PANEL_FONT_NAMES, PANEL_TEXT_SIZE)
         title_font, text_font = self._title_font, self._text_font
 
+        # Draws black prompt box with mild transparency
         size = screen.get_size()
         if self._shade is None or self._shade.get_size() != size:
             self._shade = pygame.Surface(size, pygame.SRCALPHA)
             self._shade.fill((0, 0, 0, 130))
         screen.blit(self._shade, (0, 0))
 
+        # Draw prompt outline
         box = pygame.Rect(0, 0, PANEL_WIDTH, 150 + 34 * len(self.lines) + 80)
         box.center = screen.get_rect().center
         pygame.draw.rect(screen, (30, 30, 45), box, border_radius=14)

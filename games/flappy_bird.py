@@ -23,21 +23,17 @@ FPS = 60
 GRAVITY = 0.1   # Decrease gravity of player, more 'floaty' controls and reduce fall speed 
                     # Higher gravity makes the player sprite feel heavier
                     # Lower gravity makes the player sprite feel lighter
-# Reduce gravity from 0.333 to 0.1 to make player lighter and easier to manuever
 FLAP_SPEED = -4 # Modify velocity of player
                     # Higher flap speed requires more inputs
                     # Lower flap speed requires less inputs
 # Increase flap speed from -8 to -4 to account for player velocity
 PIPE_SPEED = 2  # Increase speed of the pipes traveling across the screen 
-# Reduce pipe speed from 4 to 2 to allow for slower gameplay
 PIPE_GAP = 225 # Increase gap to pass through pipes
-# Increase pipe gap from 200 to 225 to allow for more lenient precision
 PIPE_WIDTH = 70
 PIPE_SPACING = 300  # Decrease frequency of pipe spawning
 # after a crash, a blink is ignored for this long, so one artifact burst can't restart the game at once
 RESTART_GUARD_MS = 2000  
 STAR_CHANCE = 0.33  # chance that a new pipe brings a star with it, halfway to the next pipe
-# Lower star spawn chance from 0.5 to 0.33 to make event more rare
 STAR = (255, 240, 60)
 
 # Define vector positions for background, player, pipes, and text
@@ -149,7 +145,6 @@ class Game:
         self.intro = StartScreen("Flappy Bird", INSTRUCTIONS)
         self.best = 0          # best pipes passed this session
         self.best_stars = 0    # best stars collected this session
-        #self.lives = LIVES
         self.reset()
 
     # Method to reset game
@@ -270,7 +265,6 @@ class Game:
             self.clock.tick(FPS)
         pygame.quit()
         sys.exit()
-
 
 if __name__ == "__main__":
     Game().run()
