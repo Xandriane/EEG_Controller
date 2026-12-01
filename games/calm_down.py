@@ -61,24 +61,24 @@ LAYER_LIFETIME = {"air": 5.0, "sidewalk": 6.5, "street": 4.0}
 SMOOTHING_ALPHA = 0.06        # EMA weight for new calmness readings (lower = smoother, slower to react)
 DEFAULT_CALM_THRESHOLD = 55.0  # used until the in-game baseline sets a personal one
 BASELINE_SECONDS = 6.0         # how long after the first blink is spent measuring the player's resting level
-BASELINE_MARGIN = 4.0          # the personal threshold sits this many points below the measured baseline
+BASELINE_MARGIN = 3.0          # the personal threshold sits this many points below the measured baseline
 THRESHOLD_MIN, THRESHOLD_MAX = 25.0, 80.0
 
-WALK_DISTANCE = 7200.0        # world units to cover to finish the walk
+WALK_DISTANCE = 8000        # world units to cover to finish the walk
 BASE_WALK_SPEED = 95.0        # world units/sec while calm
 DISTRESSED_SPEED_MULT = 0.22  # the walk still creeps forward while distressed, it never stops
-SCORE_RATE_CALM = 16.0        # points/sec while calm
-SCORE_RATE_DISTRESSED = 3.0   # points/sec while distressed (small, so recovering still matters most)
-RECOVERY_BONUS = 60           # points for each time calm is regained after a dip
+SCORE_RATE_CALM = 5.0        # points/sec while calm
+SCORE_RATE_DISTRESSED = 1.0   # points/sec while distressed (small, so recovering still matters most)
+RECOVERY_BONUS = 50           # points for each time calm is regained after a dip
 
 RESTART_GUARD_SEC = 2.0
 GAME_VOLUME_STEP = 0.1
 
 # distance fractions where each stage begins: Mild, Moderate, Chaotic, Absurd
 STAGE_BOUNDARIES = (0.0, 0.25, 0.55, 0.8)
-STAGE_NAMES = ("Mild", "Moderate", "Chaotic", "Absurd")
-STAGE_SPAWN_GAP = ((3.2, 5.5), (2.0, 3.6), (1.1, 2.2), (0.6, 1.3))   # seconds between event spawns, per stage
-STAGE_MULTI_CHANCE = (0.0, 0.08, 0.18, 0.35)   # chance a spawn brings a second, independent event along with it
+STAGE_NAMES = ("Tame", "Moderate", "Chaotic", "Absurd")
+STAGE_SPAWN_GAP = ((3.2, 5.5), (2.0, 3.6), (1.1, 2.2), (0.2, 1.0))   # seconds between event spawns, per stage
+STAGE_MULTI_CHANCE = (0.0, 0.08, 0.22, 0.5)   # chance a spawn brings a second, independent event along with it
 
 # Meltdowns: stay below your calm threshold for too long and the world gets personal. A bird
 # dive-bombs you (a whole flock in the Chaotic stage), and in the Absurd stage a UFO abducts you
@@ -92,8 +92,8 @@ BIRD_DIVE_PERIOD = 1.1                        # seconds per swoop
 BIRD_DIVES = 4                                # swoops per bird
 FLOCK_SIZE = 3
 FLOCK_STAGGER = 0.37                          # seconds between each flock bird's first swoop
-UFO_DURATION = 6.0
-UFO_SETBACK = 350.0                           # world units the UFO drops you back (never out of the current stage)
+UFO_DURATION = 8.0
+UFO_SETBACK = 500.0                           # world units the UFO drops you back (never out of the current stage)
 CALM_DOWN_FLASHES_PER_SEC = 2.0               # kept under 3 per second, the WCAG 2.3.1 flash threshold
 
 WARNING_LINES = {
@@ -1139,11 +1139,10 @@ ICON_DRAWERS = {
 }
 
 INSTRUCTIONS = [
-    "Stay calm (or get calm again) to keep walking and score points.",
-    "Losing your calm slows you down. Recovering earns a bonus.",
-    "Stay stressed too long and it gets personal: birds, then UFOs.",
-    "The world gets sillier the further you go. Keep walking anyway.",
-    "A short baseline check after you start learns your resting calm.",
+    "Keep calm while ignoring distractions and stressors.",
+    "Losing your cool slows you down, regain your composure for a bonus.",
+    "Things get hectic the further you go. Keep walking anyway!",
+    "The game starts by showing you your baseline mood.",
 ]
 
 
