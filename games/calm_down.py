@@ -16,6 +16,7 @@ import array
 import math
 import random
 import sys
+import threading
 
 import pygame
 
@@ -46,7 +47,7 @@ CURB_Y = SIDEWALK_Y + 14
 STREET_Y = CURB_Y       # the road starts right at the curb
 AIR_LANE_Y = (90, 150)                      # two altitudes for things in the sky
 SIDEWALK_LANE_Y = (SIDEWALK_Y,)             # a single pedestrian lane
-STREET_LANE_Y = (STREET_Y + 45, STREET_Y + 112)   # near/far traffic lane
+STREET_LANE_Y = (STREET_Y + 62, STREET_Y + 135)   # far/near traffic lane, low enough that nothing reaches the curb
 LAYER_LANE_Y = {"air": AIR_LANE_Y, "sidewalk": SIDEWALK_LANE_Y, "street": STREET_LANE_Y}
 LANE_COUNTS = {layer: len(lanes) for layer, lanes in LAYER_LANE_Y.items()}
 LAYER_SPEED = {"air": 50.0, "sidewalk": 120.0, "street": 200.0}
@@ -119,7 +120,7 @@ EVENT_DEFS = [
     _event("Someone Blasting Music", 1, ["Catchy, actually."], "boombox", "sidewalk", "boombox_beat"),
     _event("Minor Car Accident", 2, ["Everyone seems okay. Moving on."], "crash", "street", "crash"),
     _event("Emergency Vehicle", 2, ["Everything is fine."], "siren", "street", "siren_wail"),
-    _event("Marching Band", 2, ["A parade! For me? How nice."], "band", "street", "fanfare"),
+    _event("Marching Band", 2, ["A parade! For me? How nice."], "band", "street", "marching_band"),
     _event("Street Parade", 2, ["So many balloons. So loud."], "parade", "street", "parade_march"),
     _event("People Running Around", 2, ["That seems important. Not stopping."], "runner", "sidewalk", "panic"),
     _event("Escaped Zoo Animal", 3, ["Uhm...okay.", "That is a large animal."], "zoo", "street", "roar"),
@@ -131,96 +132,394 @@ EVENT_DEFS = [
 ]
 MULTI_EVENT = _event("Everything At Once", 3, ["I just want to finish my walk."], "multi", None, None)
 
-# Each event gets its own small procedurally synthesized noise (no recorded audio files
-# exist for them), built from short tone and noise-burst segments rather than one generic
-# beep per category, so a bark sounds different from a honk or a siren wail.
-SOUND_RECIPES = {
-    "dog_bark": {"volume": 0.4, "segments": [
-        ("tone", 480, 620, 0.09, "sine", 0), ("gap", 0.05), ("tone", 430, 580, 0.09, "sine", 0),
-    ]},
-    "bike_bell": {"volume": 0.35, "segments": [
-        ("tone", 1050, 1050, 0.06, "sine", 0), ("gap", 0.06), ("tone", 1050, 1050, 0.06, "sine", 0),
-    ]},
-    "car_pass": {"volume": 0.3, "segments": [("tone", 260, 150, 0.35, "sine", 0)]},
-    "lawnmower": {"volume": 0.3, "segments": [("noise", 0.35, 3, False)]},
-    "car_horn": {"volume": 0.4, "segments": [
-        ("tone", 300, 300, 0.18, "square", 0), ("gap", 0.06), ("tone", 300, 300, 0.18, "square", 0),
-    ]},
-    "jackhammer": {"volume": 0.35, "segments": [
-        ("noise", 0.05, 1, True), ("gap", 0.04), ("noise", 0.05, 1, True), ("gap", 0.04), ("noise", 0.05, 1, True),
-    ]},
-    "argue": {"volume": 0.3, "segments": [("tone", 260, 310, 0.5, "sine", 90)]},
-    "boombox_beat": {"volume": 0.35, "segments": [
-        ("tone", 110, 110, 0.08, "square", 0), ("gap", 0.1),
-        ("tone", 110, 110, 0.08, "square", 0), ("gap", 0.1),
-        ("tone", 110, 110, 0.08, "square", 0),
-    ]},
-    "crash": {"volume": 0.45, "segments": [("noise", 0.35, 1, True)]},
-    "siren_wail": {"volume": 0.4, "segments": [("tone", 500, 950, 0.7, "sine", 0)]},
-    "fanfare": {"volume": 0.4, "segments": [
-        ("tone", 440, 440, 0.12, "sine", 0), ("tone", 550, 550, 0.12, "sine", 0), ("tone", 660, 660, 0.22, "sine", 0),
-    ]},
-    "parade_march": {"volume": 0.4, "segments": [
-        ("tone", 440, 440, 0.1, "sine", 0), ("tone", 90, 90, 0.1, "square", 0),
-        ("tone", 550, 550, 0.1, "sine", 0), ("tone", 90, 90, 0.1, "square", 0),
-    ]},
-    "panic": {"volume": 0.3, "segments": [("tone", 700, 480, 0.12, "sine", 0)]},
-    "roar": {"volume": 0.4, "segments": [("noise", 0.55, 26, True)]},
-    "firework": {"volume": 0.4, "segments": [("tone", 500, 1300, 0.3, "sine", 0), ("noise", 0.3, 1, True)]},
-    "collision_crash": {"volume": 0.42, "segments": [
-        ("tone", 440, 440, 0.1, "sine", 0), ("tone", 550, 550, 0.1, "sine", 0), ("noise", 0.3, 1, True),
-    ]},
-    "ufo_hum": {"volume": 0.35, "segments": [("tone", 300, 900, 0.55, "sine", 60)]},
+# ---------------------------------------------------------------------------
+# Sound effects. There are no recorded files for these events, so each one is
+# synthesized to imitate the real thing: oscillators, filtered noise and
+# envelopes, mixed on a timeline. Samples are floats in -1..1 until the end.
+# ---------------------------------------------------------------------------
+TWO_PI = 2 * math.pi
+
+
+def _blank(rate, seconds):
+    return [0.0] * int(rate * seconds)
+
+
+def _osc(rate, seconds, f_start=0.0, f_end=None, wave="sine", vib_rate=0.0, vib_depth=0.0, glide="lin",
+         freq_fn=None):
+    """One oscillator. freq_fn(t) overrides the start/end glide for custom pitch curves."""
+    n = int(rate * seconds)
+    f_end = f_start if f_end is None else f_end
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / rate
+        if freq_fn is not None:
+            f = freq_fn(t)
+        elif glide == "exp":
+            f = f_start * (f_end / f_start) ** (i / n)
+        else:
+            f = f_start + (f_end - f_start) * (i / n)
+        if vib_depth:
+            f += vib_depth * math.sin(TWO_PI * vib_rate * t)
+        phase = (phase + f / rate) % 1.0
+        if wave == "sine":
+            out[i] = math.sin(TWO_PI * phase)
+        elif wave == "saw":
+            out[i] = 2.0 * phase - 1.0
+        else:
+            out[i] = 1.0 if phase < 0.5 else -1.0
+    return out
+
+
+def _noise(rate, seconds):
+    return [random.uniform(-1.0, 1.0) for _ in range(int(rate * seconds))]
+
+
+def _lowpass(xs, rate, cutoff):
+    a = 1.0 - math.exp(-TWO_PI * cutoff / rate)
+    y = 0.0
+    out = [0.0] * len(xs)
+    for i, x in enumerate(xs):
+        y += a * (x - y)
+        out[i] = y
+    return out
+
+
+def _highpass(xs, rate, cutoff):
+    return [x - low for x, low in zip(xs, _lowpass(xs, rate, cutoff))]
+
+
+def _shape(xs, rate, attack=0.005, decay=None, release=0.01):
+    """Envelope: linear attack, optional exponential decay, short release at the end."""
+    n = len(xs)
+    a_n = max(1, int(attack * rate))
+    r_n = max(1, int(release * rate))
+    out = [0.0] * n
+    for i, x in enumerate(xs):
+        env = min(1.0, i / a_n, (n - i) / r_n)
+        if decay:
+            env *= math.exp(-(i / rate) / decay)
+        out[i] = x * env
+    return out
+
+
+def _mix(*layers):
+    """Sum (samples, gain) layers that all start at time zero."""
+    out = [0.0] * max(len(samples) for samples, _ in layers)
+    for samples, gain in layers:
+        for i, x in enumerate(samples):
+            out[i] += x * gain
+    return out
+
+
+def _add(dst, src, at, rate, gain=1.0):
+    """Mix src into dst starting at `at` seconds, growing dst if needed."""
+    start = int(at * rate)
+    if start + len(src) > len(dst):
+        dst.extend([0.0] * (start + len(src) - len(dst)))
+    for i, x in enumerate(src):
+        dst[start + i] += x * gain
+    return dst
+
+
+def _kick(rate):
+    return _shape(_osc(rate, 0.25, 150, 42, glide="exp"), rate, attack=0.001, decay=0.09)
+
+
+def _snare(rate):
+    return _mix((_shape(_highpass(_noise(rate, 0.2), rate, 1500), rate, attack=0.001, decay=0.06), 0.7),
+                (_shape(_osc(rate, 0.2, 190), rate, attack=0.001, decay=0.04), 0.4))
+
+
+def _hat(rate):
+    return _shape(_highpass(_noise(rate, 0.06), rate, 6000), rate, attack=0.0005, decay=0.015)
+
+
+def _cymbal(rate):
+    return _shape(_highpass(_noise(rate, 1.0), rate, 5000), rate, attack=0.001, decay=0.3)
+
+
+def _brass(rate, freq, dur):
+    """Two slightly detuned saws through a low-pass: a bright, buzzy trumpet-ish note."""
+    s = _mix((_osc(rate, dur, freq, wave="saw"), 0.5), (_osc(rate, dur, freq * 1.004, wave="saw"), 0.5))
+    return _shape(_lowpass(_lowpass(s, rate, 1600), rate, 2400), rate, attack=0.025, release=0.05)
+
+
+def _voice(rate, dur, base, rise):
+    """A muffled shouted syllable: a saw with a rising-falling pitch contour and vibrato."""
+    v = _osc(rate, dur, wave="saw",
+             freq_fn=lambda t: base * (1 + rise * math.sin(math.pi * t / dur)) + 5 * math.sin(TWO_PI * 6 * t))
+    return _shape(_lowpass(_lowpass(v, rate, 1300), rate, 1300), rate, attack=0.02, release=0.04)
+
+
+def _snd_dog_bark(rate):
+    out = []
+    for at, pitch in ((0.0, 340), (0.24, 300)):
+        body = _osc(rate, 0.17, pitch, pitch * 0.6, wave="saw", glide="exp")
+        woof = _lowpass(_mix((body, 0.75), (_noise(rate, 0.17), 0.35)), rate, 1500)
+        _add(out, _shape(woof, rate, attack=0.004, decay=0.06, release=0.02), at, rate)
+    return out
+
+
+def _snd_bike_bell(rate):
+    out = []
+    for at in (0.0, 0.17):
+        strike = _blank(rate, 0.9)
+        # a bell's partials aren't harmonic, which is what makes it ring rather than beep
+        for freq, gain, decay in ((2350, 1.0, 0.35), (3320, 0.55, 0.22), (5480, 0.3, 0.12)):
+            _add(strike, _shape(_osc(rate, 0.9, freq), rate, attack=0.001, decay=decay), 0, rate, gain)
+        _add(out, strike, at, rate, 0.6)
+    return out
+
+
+def _snd_car_pass(rate):
+    d = 1.5
+    # doppler: the engine pitch drops as the car goes by
+    engine = _osc(rate, d, wave="saw", freq_fn=lambda t: 80 - 14 * math.tanh((t - 0.75) * 5))
+    tires = _lowpass(_noise(rate, d), rate, 700)
+    s = _lowpass(_mix((engine, 0.6), (tires, 0.9)), rate, 1000)
+    return [x * math.exp(-(((i / rate) - 0.75) / 0.35) ** 2) for i, x in enumerate(s)]
+
+
+def _snd_lawnmower(rate):
+    d = 1.6
+    engine = _mix((_osc(rate, d, 42, wave="saw"), 0.7), (_osc(rate, d, 84, wave="square"), 0.25))
+    s = _mix((engine, 1.0), (_lowpass(_noise(rate, d), rate, 1800), 0.35))
+    s = [x * (0.75 + 0.25 * math.sin(TWO_PI * 11 * i / rate)) for i, x in enumerate(s)]
+    return _shape(_lowpass(s, rate, 2200), rate, attack=0.15, release=0.35)
+
+
+def _snd_car_horn(rate):
+    out = []
+    # real car horns are two notes sounding together, roughly a major third apart
+    for at, length in ((0.0, 0.22), (0.32, 0.5)):
+        honk = _mix((_osc(rate, length, 415, wave="square"), 0.5), (_osc(rate, length, 523, wave="square"), 0.5))
+        _add(out, _shape(_lowpass(honk, rate, 2200), rate, attack=0.01, release=0.03), at, rate)
+    return out
+
+
+def _snd_jackhammer(rate):
+    d = 1.1
+    out = _blank(rate, d)
+    hit = _mix((_shape(_highpass(_noise(rate, 0.03), rate, 900), rate, attack=0.0005, decay=0.008), 0.8),
+               (_shape(_osc(rate, 0.05, 110, 60), rate, attack=0.0005, decay=0.015), 0.7))
+    t = 0.0
+    while t < d - 0.05:
+        _add(out, hit, t, rate, random.uniform(0.8, 1.0))
+        t += 1 / 22
+    _add(out, _lowpass(_noise(rate, d), rate, 350), 0, rate, 0.25)
+    return _shape(out, rate, attack=0.02, release=0.08)
+
+
+def _snd_argue(rate):
+    out = []
+    syllables = [(0.0, 0.16, 180, 0.3), (0.19, 0.12, 170, 0.2), (0.33, 0.2, 260, 0.35), (0.5, 0.14, 250, 0.25),
+                 (0.62, 0.18, 190, 0.4), (0.78, 0.22, 280, 0.3), (0.95, 0.15, 200, 0.35), (1.08, 0.24, 290, 0.25)]
+    for at, dur, base, rise in syllables:
+        _add(out, _voice(rate, dur, base, rise), at, rate, 0.8)
+    return out
+
+
+def _snd_boombox(rate):
+    step = 0.2
+    out = _blank(rate, step * 8 + 0.3)
+    kick, snare, hat = _kick(rate), _snare(rate), _hat(rate)
+    bass_notes = [55, 55, 0, 65.4, 55, 0, 73.4, 65.4]
+    for i, note in enumerate(bass_notes):
+        t = i * step
+        if i in (0, 3, 4):
+            _add(out, kick, t, rate, 0.9)
+        if i in (2, 6):
+            _add(out, snare, t, rate, 0.7)
+        _add(out, hat, t, rate, 0.25)
+        if note:
+            bass = _lowpass(_osc(rate, step * 0.9, note, wave="saw"), rate, 350)
+            _add(out, _shape(bass, rate, attack=0.005, release=0.03), t, rate, 0.5)
+    return out
+
+
+def _snd_crash(rate):
+    out = _blank(rate, 1.2)
+    _add(out, _shape(_lowpass(_noise(rate, 0.6), rate, 250), rate, attack=0.001, decay=0.12), 0, rate, 1.4)
+    _add(out, _shape(_osc(rate, 0.5, 75, 45), rate, attack=0.001, decay=0.12), 0, rate, 0.7)
+    crunch = _lowpass(_highpass(_noise(rate, 0.8), rate, 700), rate, 5000)
+    _add(out, _shape(crunch, rate, attack=0.001, decay=0.2), 0.01, rate, 0.8)
+    for freq in (523, 787, 1130, 1593, 2210):   # bent metal ringing
+        _add(out, _shape(_osc(rate, 0.9, freq), rate, attack=0.001, decay=0.3), 0, rate, 0.12)
+    for _ in range(12):   # broken glass tinkling
+        ping = _shape(_osc(rate, 0.12, random.uniform(3000, 7000)), rate, attack=0.0005, decay=0.03)
+        _add(out, ping, random.uniform(0.05, 0.8), rate, 0.15)
+    return out
+
+
+def _snd_siren(rate):
+    d = 2.4
+
+    def wail(t):
+        return 700 + 650 * (0.5 - 0.5 * math.cos(TWO_PI * t / 1.2))
+
+    s = _mix((_osc(rate, d, freq_fn=wail), 0.75), (_osc(rate, d, wave="square", freq_fn=wail), 0.15))
+    return _shape(_lowpass(s, rate, 3500), rate, attack=0.05, release=0.25)
+
+
+def _snd_marching_band(rate):
+    out = []
+    beat = 0.2
+    t = 0.0
+    for freq, beats in ((392, 1), (523, 1), (659, 1), (784, 2), (659, 1), (784, 3)):
+        _add(out, _brass(rate, freq, beat * beats * 0.92), t, rate, 0.5)
+        _add(out, _brass(rate, freq / 2, beat * beats * 0.92), t, rate, 0.25)
+        t += beat * beats
+    kick, snare = _kick(rate), _snare(rate)
+    for i in range(int(t / beat)):
+        _add(out, kick if i % 2 == 0 else snare, i * beat, rate, 0.6 if i % 2 == 0 else 0.4)
+    _add(out, _cymbal(rate), t - beat * 3, rate, 0.3)
+    return out
+
+
+def _snd_parade(rate):
+    out = []
+    roll = _shape(_highpass(_noise(rate, 0.05), rate, 1500), rate, attack=0.0005, decay=0.015)
+    t = 0.0
+    while t < 0.55:   # snare-drum roll lead-in
+        _add(out, roll, t, rate, 0.25 + 0.5 * t)
+        t += 0.045
+    beat, start = 0.22, 0.6
+    melody = [523, 523, 587, 659, 523, 659, 587, 392]
+    kick, snare = _kick(rate), _snare(rate)
+    for i, freq in enumerate(melody):
+        at = start + i * beat
+        _add(out, _brass(rate, freq, beat * 0.85), at, rate, 0.45)
+        _add(out, kick if i % 2 == 0 else snare, at, rate, 0.55 if i % 2 == 0 else 0.35)
+    end = start + len(melody) * beat
+    crowd = _lowpass(_highpass(_noise(rate, end), rate, 500), rate, 2500)
+    _add(out, _shape(crowd, rate, attack=0.6, release=0.4), 0, rate, 0.25)
+    for _ in range(4):   # "woo!" from the crowd
+        f = random.uniform(500, 800)
+        woo = _lowpass(_osc(rate, 0.3, f, f * 1.4, wave="saw", vib_rate=7, vib_depth=15), rate, 2000)
+        _add(out, _shape(woo, rate, attack=0.03, release=0.08), random.uniform(0.4, end - 0.4), rate, 0.18)
+    return out
+
+
+def _snd_panic(rate):
+    out = _blank(rate, 1.5)
+    for at, base, dur in ((0.0, 520, 0.9), (0.35, 660, 0.8)):   # two people screaming
+        scream = _osc(rate, dur, wave="saw",
+                      freq_fn=lambda t, b=base, d=dur: b * (1 + 0.3 * math.sin(math.pi * t / d))
+                      + 18 * math.sin(TWO_PI * 7 * t))
+        scream = _lowpass(_highpass(scream, rate, 300), rate, 2800)
+        _add(out, _shape(scream, rate, attack=0.04, release=0.15), at, rate, 0.45)
+    step = _shape(_lowpass(_noise(rate, 0.05), rate, 700), rate, attack=0.001, decay=0.015)
+    t = 0.0
+    while t < 1.4:   # running footsteps
+        _add(out, step, t, rate, 0.6)
+        t += 0.13
+    return out
+
+
+def _snd_roar(rate):
+    d = 1.7
+    jitter = [random.uniform(-1, 1) for _ in range(int(d * 200) + 2)]
+    growl = _osc(rate, d, wave="saw",
+                 freq_fn=lambda t: 75 + 30 * math.sin(math.pi * t / d) + 10 * jitter[int(t * 200)])
+    s = _mix((growl, 0.8), (_noise(rate, d), 0.5))
+    s = [x * (0.7 + 0.3 * math.sin(TWO_PI * 27 * i / rate)) for i, x in enumerate(s)]   # throat rattle
+    return _shape(_lowpass(_lowpass(s, rate, 900), rate, 1200), rate, attack=0.25, release=0.6)
+
+
+def _snd_firework(rate):
+    out = _blank(rate, 2.0)
+    whistle = _osc(rate, 0.75, 900, 2600, glide="exp", vib_rate=14, vib_depth=40)
+    whistle = [x * (0.2 + 0.8 * i / len(whistle)) for i, x in enumerate(whistle)]
+    _add(out, _shape(whistle, rate, attack=0.05, release=0.03), 0, rate, 0.3)
+    boom_at = 0.8
+    _add(out, _shape(_lowpass(_noise(rate, 0.8), rate, 220), rate, attack=0.001, decay=0.25), boom_at, rate, 1.6)
+    _add(out, _shape(_osc(rate, 0.8, 60, 38), rate, attack=0.001, decay=0.3), boom_at, rate, 0.8)
+    _add(out, _shape(_noise(rate, 0.1), rate, attack=0.0005, decay=0.02), boom_at, rate, 0.5)
+    click = _shape(_highpass(_noise(rate, 0.006), rate, 2500), rate, attack=0.0002, decay=0.002)
+    for _ in range(70):   # crackle as the sparks burn out
+        _add(out, click, boom_at + 0.15 + random.random() ** 1.5 * 0.95, rate, random.uniform(0.2, 0.6))
+    return out
+
+
+def _snd_collision(rate):
+    out = []
+    beat = 0.18
+    for i, freq in enumerate((523, 659, 784)):
+        _add(out, _brass(rate, freq, beat * 0.9), i * beat, rate, 0.45)
+    hit_at = 3 * beat
+    _add(out, _snd_crash(rate), hit_at, rate, 0.7)
+    _add(out, _cymbal(rate), hit_at, rate, 0.5)
+    t = hit_at + 0.45
+    for freq, dur in ((233, 0.3), (220, 0.3), (208, 0.3), (196, 0.9)):   # sad trombone
+        long_note = dur > 0.5
+        note = _osc(rate, dur, freq, wave="saw", vib_rate=5 if long_note else 0, vib_depth=4 if long_note else 0)
+        _add(out, _shape(_lowpass(note, rate, 900), rate, attack=0.03, release=0.08), t, rate, 0.5)
+        t += dur
+    return out
+
+
+def _snd_ufo(rate):
+    d = 2.2
+
+    def theremin(t):
+        return 520 + 170 * math.sin(TWO_PI * 0.55 * t) + 20 * math.sin(TWO_PI * 6.5 * t)
+
+    hum = _osc(rate, d, 110)
+    hum = [x * (0.6 + 0.4 * math.sin(TWO_PI * 3 * i / rate)) for i, x in enumerate(hum)]
+    s = _mix((_osc(rate, d, freq_fn=theremin), 0.6), (_osc(rate, d, freq_fn=lambda t: 1.5 * theremin(t)), 0.12),
+             (hum, 0.3))
+    return _shape(s, rate, attack=0.25, release=0.45)
+
+
+# name -> (builder, playback volume before the player's volume setting)
+SOUND_BUILDERS = {
+    "dog_bark": (_snd_dog_bark, 0.5),
+    "bike_bell": (_snd_bike_bell, 0.4),
+    "car_pass": (_snd_car_pass, 0.45),
+    "lawnmower": (_snd_lawnmower, 0.35),
+    "car_horn": (_snd_car_horn, 0.45),
+    "jackhammer": (_snd_jackhammer, 0.4),
+    "argue": (_snd_argue, 0.45),
+    "boombox_beat": (_snd_boombox, 0.4),
+    "crash": (_snd_crash, 0.5),
+    "siren_wail": (_snd_siren, 0.35),
+    "marching_band": (_snd_marching_band, 0.45),
+    "parade_march": (_snd_parade, 0.45),
+    "panic": (_snd_panic, 0.4),
+    "roar": (_snd_roar, 0.5),
+    "firework": (_snd_firework, 0.5),
+    "collision_crash": (_snd_collision, 0.5),
+    "ufo_hum": (_snd_ufo, 0.4),
 }
 _sound_cache = {}
+_sound_lock = threading.Lock()
+
+
+def _to_sound(samples, channels):
+    peak = max(1e-6, max(abs(x) for x in samples))
+    scale = 0.9 * 32767 / peak
+    frames = array.array("h", (int(x * scale) for x in samples for _ in range(channels)))
+    return pygame.mixer.Sound(buffer=frames.tobytes())
 
 
 def _build_sound(name):
-    """A short procedurally synthesized sound effect for one event, cached after the first use.
-
-    Separate from sounds.py's fixed FILES: these events have no recorded audio, so each
-    noise is built here from tone, gap and white-noise-burst segments, the same technique
-    sounds.py uses to build its own white noise.
-    """
-    if name in _sound_cache:
+    """The synthesized Sound for one event, built once and cached. None without an audio device."""
+    with _sound_lock:
+        if name not in _sound_cache:
+            info = pygame.mixer.get_init()
+            sound = None
+            if info:
+                rate, _size, channels = info
+                sound = _to_sound(SOUND_BUILDERS[name][0](rate), channels)
+            _sound_cache[name] = sound
         return _sound_cache[name]
-    info = pygame.mixer.get_init()
-    if not info:
-        _sound_cache[name] = None
-        return None
-    rate, _size, channels = info
-    buf = array.array("h")
-    amp = 9000
-    for segment in SOUND_RECIPES[name]["segments"]:
-        kind = segment[0]
-        if kind == "gap":
-            n = int(rate * segment[1])
-            buf.extend([0] * (n * channels))
-        elif kind == "tone":
-            _, freq0, freq1, duration, wave, warble = segment
-            n = int(rate * duration)
-            fade_n = max(1, int(rate * 0.008))
-            square = wave == "square"
-            for i in range(n):
-                t = i / rate
-                freq = freq0 + (freq1 - freq0) * (t / duration) + (warble * math.sin(2 * math.pi * 8 * t) if warble else 0)
-                phase = 2 * math.pi * freq * t
-                sample = (1.0 if math.sin(phase) >= 0 else -1.0) if square else math.sin(phase)
-                fade = min(1.0, i / fade_n, (n - i) / fade_n)
-                value = int(amp * sample * fade)
-                buf.extend([value] * channels)
-        elif kind == "noise":
-            _, duration, hold, decay = segment
-            n = int(rate * duration)
-            value = 0
-            for i in range(n):
-                if i % hold == 0:
-                    value = random.randint(-amp, amp)
-                env = (1 - i / n) if decay else 1.0
-                buf.extend([int(value * env)] * channels)
-    sound = pygame.mixer.Sound(buffer=buf.tobytes())
-    _sound_cache[name] = sound
-    return sound
+
+
+def prebuild_sounds():
+    """Synthesizing every effect takes a few seconds in pure Python, so it runs in the background
+    while the start screen and baseline are up, instead of stalling a frame mid-game."""
+    threading.Thread(target=lambda: [_build_sound(name) for name in SOUND_BUILDERS], daemon=True).start()
 
 
 def play_event_sound(name, volume_scale=1.0):
@@ -229,7 +528,7 @@ def play_event_sound(name, volume_scale=1.0):
     sound = _build_sound(name)
     if sound is None:
         return
-    sound.set_volume(max(0.0, min(1.0, SOUND_RECIPES[name]["volume"] * volume_scale)))
+    sound.set_volume(max(0.0, min(1.0, SOUND_BUILDERS[name][1] * volume_scale)))
     sound.play()
 
 
@@ -243,13 +542,24 @@ TEXT = (30, 30, 35)
 POST_COLOR = (120, 120, 125)
 
 
+def _fit_width(surface, max_width):
+    """Shrinks rendered text (keeping its shape) so it is no wider than max_width."""
+    if surface.get_width() <= max_width:
+        return surface
+    scale = max_width / surface.get_width()
+    return pygame.transform.smoothscale(surface, (int(max_width), max(1, int(surface.get_height() * scale))))
+
+
 class StreetSign:
     """A sign planted at the curb. Regulatory signs (stop/yield) use their real US shape
-    and colour; everything else is a joke green street-name board."""
+    and colour; everything else is a joke green street-name board. All text is kept inside
+    the sign's outline."""
 
-    NAME_W, NAME_H = 150, 36
-    STOP_R = 30
-    YIELD_SIZE = 60
+    NAME_H = 36
+    NAME_PAD = 12
+    STOP_R = 38
+    YIELD_SIZE = 96
+    TEXT_MARGIN = 6   # clearance between text and the sign's border on each side
 
     def __init__(self, x, spec):
         self.x = x
@@ -262,51 +572,70 @@ class StreetSign:
         x = int(self.x)
         kind = self.spec["kind"]
         if kind == "stop":
-            shape_bottom = SIDEWALK_Y - 70
+            shape_bottom = SIDEWALK_Y - 62
             pygame.draw.rect(screen, POST_COLOR, (x - 3, shape_bottom, 6, SIDEWALK_Y - shape_bottom))
-            self._draw_octagon(screen, x, shape_bottom - self.STOP_R, self.STOP_R, font, caption_font,
-                               self.spec.get("joke"))
+            self._draw_octagon(screen, x, shape_bottom - self.STOP_R, font, caption_font)
         elif kind == "yield":
-            shape_bottom = SIDEWALK_Y - 66
+            shape_bottom = SIDEWALK_Y - 60
             pygame.draw.rect(screen, POST_COLOR, (x - 3, shape_bottom, 6, SIDEWALK_Y - shape_bottom))
-            self._draw_yield(screen, x, shape_bottom, self.YIELD_SIZE, font, caption_font, self.spec.get("joke"))
+            self._draw_yield(screen, x, shape_bottom, font, caption_font)
         else:
-            board = pygame.Rect(0, 0, self.NAME_W, self.NAME_H)
+            label = font.render(self.spec["text"], True, (255, 255, 255))
+            board = pygame.Rect(0, 0, max(110, label.get_width() + 2 * self.NAME_PAD), self.NAME_H)
             board.midbottom = (x, SIDEWALK_Y - 62)
             pygame.draw.rect(screen, POST_COLOR, (x - 3, board.bottom, 6, SIDEWALK_Y - board.bottom))
             pygame.draw.rect(screen, (40, 110, 70), board, border_radius=6)
             pygame.draw.rect(screen, (230, 230, 230), board, 2, border_radius=6)
-            label = font.render(self.spec["text"], True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=board.center))
 
-    @staticmethod
-    def _draw_octagon(screen, cx, cy, r, font, caption_font, joke):
+    def _octagon_width(self, dy):
+        """Inside width of the stop octagon at a vertical offset dy from its centre."""
+        r = self.STOP_R
+        flat = r * math.sin(math.pi / 8)     # half-length of each flat edge
+        apothem = r * math.cos(math.pi / 8)  # centre to flat edge
+        dy = abs(dy)
+        half = apothem if dy <= flat else apothem - (dy - flat)
+        return max(0.0, 2 * half - 2 * self.TEXT_MARGIN)
+
+    def _blit_in_octagon(self, screen, surface, cx, cy, centre_y):
+        h = surface.get_height()
+        widest_dy = max(abs(centre_y - h / 2 - cy), abs(centre_y + h / 2 - cy))
+        surface = _fit_width(surface, self._octagon_width(widest_dy))
+        screen.blit(surface, surface.get_rect(center=(cx, centre_y)))
+
+    def _draw_octagon(self, screen, cx, cy, font, caption_font):
+        r = self.STOP_R
         points = [
             (cx + r * math.sin(math.pi / 8 + i * math.pi / 4), cy - r * math.cos(math.pi / 8 + i * math.pi / 4))
             for i in range(8)
         ]
         pygame.draw.polygon(screen, (200, 30, 30), points)
         pygame.draw.polygon(screen, (255, 255, 255), points, 3)
-        label = font.render("STOP", True, (255, 255, 255))
-        label_y = cy - 6 if joke else cy
-        screen.blit(label, label.get_rect(center=(cx, label_y)))
+        joke = self.spec.get("joke")
+        self._blit_in_octagon(screen, font.render("STOP", True, (255, 255, 255)), cx, cy, cy - 8 if joke else cy)
         if joke:
-            caption = caption_font.render(joke, True, (255, 255, 255))
-            screen.blit(caption, caption.get_rect(center=(cx, cy + 12)))
+            self._blit_in_octagon(screen, caption_font.render(joke, True, (255, 255, 255)), cx, cy, cy + 10)
 
-    @staticmethod
-    def _draw_yield(screen, cx, bottom_y, size, font, caption_font, joke):
+    def _draw_yield(self, screen, cx, bottom_y, font, caption_font):
         # point-down triangle, the real US orientation for a yield sign
+        size = self.YIELD_SIZE
         top_y = bottom_y - size
-        points = [(cx - size * 0.58, top_y), (cx + size * 0.58, top_y), (cx, bottom_y)]
+        half_top = size * 0.58
+        points = [(cx - half_top, top_y), (cx + half_top, top_y), (cx, bottom_y)]
         pygame.draw.polygon(screen, (255, 210, 40), points)
         pygame.draw.polygon(screen, (200, 30, 30), points, 3)
-        label = font.render("YIELD", True, (160, 20, 20))
-        label_y = top_y + size * 0.33
-        screen.blit(label, label.get_rect(center=(cx, label_y)))
+
+        def blit_inside(surface, centre_depth):
+            # the triangle narrows toward its point, so the text's lower edge sets the limit
+            lowest = centre_depth + surface.get_height() / 2
+            width = 2 * half_top * (1 - lowest / size) - 2 * self.TEXT_MARGIN
+            surface = _fit_width(surface, max(1.0, width))
+            screen.blit(surface, surface.get_rect(center=(cx, top_y + centre_depth)))
+
+        blit_inside(font.render("YIELD", True, (160, 20, 20)), 18)
+        joke = self.spec.get("joke")
         if joke:
-            caption = caption_font.render(joke, True, (160, 20, 20))
-            screen.blit(caption, caption.get_rect(center=(cx, label_y + 16)))
+            blit_inside(caption_font.render(joke, True, (160, 20, 20)), 36)
 
 
 class Event:
@@ -452,21 +781,60 @@ def draw_siren(screen, cx, cy, t):
     pygame.draw.circle(screen, (40, 90, 230) if not on else (20, 40, 120), (cx + 12, top + 6), 6)
 
 
+def _marcher(screen, x, cy, t, uniform, instrument):
+    """A uniformed band member marching in step, feet on the road at cy."""
+    stride = _bounce(t, 10, 5)
+    hip_y, head_y = cy - 16, cy - 32
+    pygame.draw.line(screen, (240, 240, 240), (x, hip_y), (x - stride, cy), 3)
+    pygame.draw.line(screen, (240, 240, 240), (x, hip_y), (x + stride, cy), 3)
+    pygame.draw.line(screen, uniform, (x, hip_y), (x, head_y + 6), 6)
+    pygame.draw.circle(screen, (230, 190, 150), (x, head_y), 6)
+    pygame.draw.rect(screen, uniform, (x - 5, head_y - 15, 10, 10))   # tall band hat
+    pygame.draw.circle(screen, (255, 215, 60), (x, head_y - 16), 2)   # plume
+    if instrument == "drum":
+        pygame.draw.circle(screen, (240, 240, 240), (x + 6, hip_y - 2), 7)
+        pygame.draw.circle(screen, uniform, (x + 6, hip_y - 2), 7, 2)
+    else:
+        pygame.draw.line(screen, (255, 215, 60), (x + 3, head_y + 2), (x + 15, head_y + 2), 3)
+        pygame.draw.polygon(screen, (255, 215, 60), [(x + 15, head_y - 3), (x + 15, head_y + 7), (x + 20, head_y + 2)])
+
+
 def draw_band(screen, cx, cy, t):
-    for i in range(3):
-        nx = cx - 24 + i * 24
-        ny = cy - 16 - _hop(t + i * 0.6, 9, 10)
-        pygame.draw.circle(screen, (90, 60, 160), (nx, ny), 6)
-        pygame.draw.line(screen, (90, 60, 160), (nx + 5, ny), (nx + 5, ny - 16), 3)
+    for i, instrument in enumerate(("horn", "drum", "horn")):
+        _marcher(screen, cx - 26 + i * 26, cy, t + i * 0.3, (170, 30, 40), instrument)
+    note_y = cy - 52 - _hop(t, 4, 4)   # a note drifting just above the hats
+    pygame.draw.circle(screen, (40, 40, 40), (cx + 34, int(note_y)), 4)
+    pygame.draw.line(screen, (40, 40, 40), (cx + 37, int(note_y)), (cx + 37, int(note_y) - 10), 2)
 
 
 def draw_parade(screen, cx, cy, t):
-    for i in range(4):
-        nx = cx - 36 + i * 24
-        sway = math.sin(t * 6 + i) * 6
-        fx, fy = nx + sway, cy - 40
-        pygame.draw.line(screen, (120, 90, 60), (nx, cy), (fx, fy), 2)
-        pygame.draw.polygon(screen, (230, 150 + (i * 20) % 80, 60), [(fx, fy), (fx + 14, fy + 5), (fx, fy + 10)])
+    """A decorated float rolling down the road, with a flag-waving marcher out front."""
+    wheel_cy = cy - 6
+    deck = pygame.Rect(cx - 44, wheel_cy - 20, 76, 16)
+    pygame.draw.rect(screen, (220, 80, 140), deck, border_radius=4)
+    colours = [(255, 210, 60), (90, 180, 230), (120, 200, 110)]
+    for i in range(6):   # bunting along the skirt of the float
+        bx = deck.x + 3 + i * 12
+        pygame.draw.polygon(screen, colours[i % 3], [(bx, deck.bottom), (bx + 10, deck.bottom), (bx + 5, deck.bottom + 6)])
+    pygame.draw.circle(screen, (30, 30, 30), (cx - 30, wheel_cy), 6)
+    pygame.draw.circle(screen, (30, 30, 30), (cx + 18, wheel_cy), 6)
+    for i, (dx, height) in enumerate(((-30, 22), (-12, 28), (6, 24), (22, 20))):   # balloons tied to the deck
+        sway = math.sin(t * 3 + i) * 3
+        top = (cx + dx + sway, deck.top - height)
+        pygame.draw.line(screen, (90, 90, 90), (cx + dx, deck.top), top, 1)
+        pygame.draw.circle(screen, colours[i % 3], (int(top[0]), int(top[1]) - 5), 6)
+
+    mx = cx + 50   # flag bearer marching ahead of the float
+    stride = _bounce(t, 10, 5)
+    pygame.draw.line(screen, (60, 60, 120), (mx, cy - 16), (mx - stride, cy), 3)
+    pygame.draw.line(screen, (60, 60, 120), (mx, cy - 16), (mx + stride, cy), 3)
+    pygame.draw.line(screen, (60, 60, 120), (mx, cy - 16), (mx, cy - 26), 5)
+    pygame.draw.circle(screen, (230, 190, 150), (mx, cy - 32), 6)
+    pole_top = (mx + 6, cy - 50)
+    pygame.draw.line(screen, (120, 90, 60), (mx + 4, cy - 20), pole_top, 2)
+    wave = math.sin(t * 6) * 3
+    pygame.draw.polygon(screen, (230, 60, 60),
+                        [pole_top, (pole_top[0] + 16, pole_top[1] + 4 + wave), (pole_top[0], pole_top[1] + 10)])
 
 
 def draw_runner(screen, cx, cy, t):
@@ -488,8 +856,8 @@ def draw_zoo(screen, cx, cy, t):
 
 
 def draw_collision(screen, cx, cy, t):
-    draw_band(screen, cx - 14, cy, t)
-    draw_parade(screen, cx + 14, cy, t)
+    draw_band(screen, cx - 40, cy, t)
+    draw_parade(screen, cx + 30, cy, t)
 
 
 def draw_fireworks(screen, cx, cy, t):
@@ -530,13 +898,14 @@ class Game:
     def __init__(self):
         pygame.init()
         sounds.init()
+        prebuild_sounds()
         self.screen = open_game_window(WIDTH, HEIGHT, "Calm Down!")
         pygame.display.set_caption("Calm Down!")
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 34)
         self.small_font = pygame.font.SysFont(None, 22)
         self.sign_font = pygame.font.SysFont(None, 20, bold=True)
-        self.sign_caption_font = pygame.font.SysFont(None, 14)
+        self.sign_caption_font = pygame.font.SysFont(None, 16)
 
         self.eeg = EEGClient() if use_eeg() else None
         self.button = EEGArtifactButton(self.eeg) if self.eeg is not None else SpacebarButton()
@@ -817,9 +1186,9 @@ class Game:
                 ev.draw(self.screen)
 
         self.draw_road()
-        for ev in self.events:
-            if ev.definition["layer"] == "street":
-                ev.draw(self.screen)
+        # far lane first, so traffic in the near lane passes in front of it
+        for ev in sorted((e for e in self.events if e.definition["layer"] == "street"), key=lambda e: e.lane):
+            ev.draw(self.screen)
 
         pygame.draw.rect(self.screen, CURB_COLOR, (0, CURB_Y - 4, WIDTH, 4))
         pygame.draw.rect(self.screen, SIDEWALK_COLOR, (0, SIDEWALK_Y, WIDTH, CURB_Y - 4 - SIDEWALK_Y))
