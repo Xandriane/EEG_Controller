@@ -13,10 +13,8 @@ import sys
 import pygame
 
 import sounds
-import sounds
 
-from controls import single_button, open_game_window, present, wants_quit
-from controls import StartScreen
+from controls import single_button, open_game_window, present, wants_quit, StartScreen 
 
 WIDTH, HEIGHT = 800, 600
 FPS = 60
@@ -167,6 +165,7 @@ class Game:
         else:
             self.dodge = [random.choice(wall.answers), DODGE_TIME]
 
+    # Update with parameters of player class, dodge time, and input
     def update(self, dt, pressed):
         self.animate_camera(dt)
         if self.shake > 0:
@@ -196,14 +195,17 @@ class Game:
         step = self.speed * dt
         self.scroll += step
 
+        # Event for when player dodges
         if self.dodge:
             self.dodge[1] -= dt
             if self.dodge[1] <= 0:
                 self.dodge = None
+        # Lockout to prevent spamming and locks player out of inputs
         self.lockout = max(0.0, self.lockout - dt)
         if pressed and self.dodge is None and self.lockout == 0:
             self.press()
 
+        # Collission for if player does not avoid obstacles
         for o in self.obstacles:
             o.z -= step
             if not o.resolved and o.z <= HIT_Z:
