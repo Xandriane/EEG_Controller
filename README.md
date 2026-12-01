@@ -33,7 +33,7 @@ Open `http://127.0.0.1:8000`.
 
 - **Electrode Contact Quality**: measures the resistance at each electrode. A light turns green when the contact is good enough. Press **Continue to dashboard** once all four are good or fair. That starts the signal.
 - **Dashboard**: the live four-channel EEG chart, the focus and relaxation card (calibrate it first; it sits still with eyes open for about 35 seconds), and the activity log. The header has the artifact light, the recording button, the headset status and the battery.
-- **Games**: six games, each in its own window on this computer. A blink counts as the spacebar.
+- **Games**: seven games, each in its own window on this computer. A blink counts as the spacebar.
 
 Add `?dev` to the address (for example `http://127.0.0.1:8000/?dev`) to open every screen without a headset. Live EEG and calibration still need one.
 
