@@ -78,7 +78,7 @@ GAME_VOLUME_STEP = 0.1
 STAGE_BOUNDARIES = (0.0, 0.25, 0.55, 0.8)
 STAGE_NAMES = ("Tame", "Moderate", "Chaotic", "Absurd")
 STAGE_SPAWN_GAP = ((3.2, 5.5), (2.0, 3.6), (1.1, 2.2), (0.2, 1.0))   # seconds between event spawns, per stage
-STAGE_MULTI_CHANCE = (0.0, 0.08, 0.22, 0.5)   # chance a spawn brings a second, independent event along with it
+STAGE_MULTI_CHANCE = (0.0, 0.08, 0.22, 0.4)   # chance a spawn brings a second, independent event along with it
 
 # Meltdowns: stay below your calm threshold for too long and the world gets personal. A bird
 # dive-bombs you (a whole flock in the Chaotic stage), and in the Absurd stage a UFO abducts you
@@ -92,8 +92,8 @@ BIRD_DIVE_PERIOD = 1.1                        # seconds per swoop
 BIRD_DIVES = 4                                # swoops per bird
 FLOCK_SIZE = 3
 FLOCK_STAGGER = 0.37                          # seconds between each flock bird's first swoop
-UFO_DURATION = 8.0
-UFO_SETBACK = 500.0                           # world units the UFO drops you back (never out of the current stage)
+UFO_DURATION = 7.0
+UFO_SETBACK = 400.0                           # world units the UFO drops you back (never out of the current stage)
 CALM_DOWN_FLASHES_PER_SEC = 2.0               # kept under 3 per second, the WCAG 2.3.1 flash threshold
 
 WARNING_LINES = {
