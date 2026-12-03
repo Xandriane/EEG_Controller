@@ -66,8 +66,8 @@ THRESHOLD_MIN, THRESHOLD_MAX = 25.0, 80.0
 
 WALK_DISTANCE = 8000        # world units to cover to finish the walk
 BASE_WALK_SPEED = 95.0        # world units/sec while calm
-DISTRESSED_SPEED_MULT = 0.22  # the walk still creeps forward while distressed, it never stops
-SCORE_RATE_CALM = 5.0        # points/sec while calm
+DISTRESSED_SPEED_MULT = 0.33  # the walk still creeps forward while distressed, it never stops
+SCORE_RATE_CALM = 8.0        # points/sec while calm
 SCORE_RATE_DISTRESSED = 1.0   # points/sec while distressed (small, so recovering still matters most)
 RECOVERY_BONUS = 50           # points for each time calm is regained after a dip
 
@@ -78,7 +78,7 @@ GAME_VOLUME_STEP = 0.1
 STAGE_BOUNDARIES = (0.0, 0.25, 0.55, 0.8)
 STAGE_NAMES = ("Tame", "Moderate", "Chaotic", "Absurd")
 STAGE_SPAWN_GAP = ((3.2, 5.5), (2.0, 3.6), (1.1, 2.2), (0.2, 1.0))   # seconds between event spawns, per stage
-STAGE_MULTI_CHANCE = (0.0, 0.08, 0.22, 0.4)   # chance a spawn brings a second, independent event along with it
+STAGE_MULTI_CHANCE = (0.0, 0.08, 0.25, 0.45)   # chance a spawn brings a second, independent event along with it
 
 # Meltdowns: stay below your calm threshold for too long and the world gets personal. A bird
 # dive-bombs you (a whole flock in the Chaotic stage), and in the Absurd stage a UFO abducts you
@@ -90,7 +90,7 @@ MELTDOWN_WARN_FRACTION = 0.6                  # the character gets nervous this 
 MELTDOWN_COOLDOWN = 8.0                       # seconds after one ends before another can start
 BIRD_DIVE_PERIOD = 1.1                        # seconds per swoop
 BIRD_DIVES = 4                                # swoops per bird
-FLOCK_SIZE = 3
+FLOCK_SIZE = 4
 FLOCK_STAGGER = 0.37                          # seconds between each flock bird's first swoop
 UFO_DURATION = 7.0
 UFO_SETBACK = 400.0                           # world units the UFO drops you back (never out of the current stage)
@@ -173,10 +173,8 @@ MULTI_EVENT = _event("Everything At Once", 3, ["I just want to finish my walk."]
 # ---------------------------------------------------------------------------
 TWO_PI = 2 * math.pi
 
-
 def _blank(rate, seconds):
     return [0.0] * int(rate * seconds)
-
 
 def _osc(rate, seconds, f_start=0.0, f_end=None, wave="sine", vib_rate=0.0, vib_depth=0.0, glide="lin",
          freq_fn=None):
@@ -204,10 +202,8 @@ def _osc(rate, seconds, f_start=0.0, f_end=None, wave="sine", vib_rate=0.0, vib_
             out[i] = 1.0 if phase < 0.5 else -1.0
     return out
 
-
 def _noise(rate, seconds):
     return [random.uniform(-1.0, 1.0) for _ in range(int(rate * seconds))]
-
 
 def _lowpass(xs, rate, cutoff):
     a = 1.0 - math.exp(-TWO_PI * cutoff / rate)

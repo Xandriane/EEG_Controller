@@ -205,6 +205,7 @@ class Game:
             if bird_rect.colliderect(star.rect()):
                 star.collected = True
                 self.stars_collected += 1
+                self.score += 1
                 sounds.play("start")
         self.stars = [s for s in self.stars if not s.collected and s.x + Star.RADIUS > 0]
 
